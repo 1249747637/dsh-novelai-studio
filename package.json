@@ -1,6 +1,6 @@
 {
   "name": "@local/novelai-studio",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": true,
   "description": "In-conversation and right-sidebar NovelAI image generation studio with inline preview & 1-click generation, prompt syntax highlighting, floating 2D character coords, PNG metadata import, Img2Img & Character Reference, searchable favorites gallery, and switchable API endpoints.",
   "repository": {

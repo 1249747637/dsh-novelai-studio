@@ -222,6 +222,81 @@ test('index.js tools expose center on novelai_generate and auto-enable useCoords
   assert.ok(indexSrc.includes('useCoords'), 'tools must auto-enable useCoords when explicit center coordinates are provided');
 });
 
+test('tool renderers and workflow require card-only replies without duplicate Markdown images', () => {
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
+  for (const name of ['novelai_compose', 'novelai_generate']) {
+    const start = source.indexOf(`name: '${name}'`);
+    assert.ok(start > 0, `${name} must exist`);
+    const match = source.slice(start).match(/render: ([\s\S]*?)\n      },\n      async execute/);
+    assert.ok(match, `${name} must have an output renderer`);
+    const render = vm.runInNewContext(`(${match[1].trim().replace(/,$/, '')})`);
+    for (const generated of [false, true]) {
+      const text = render({}, {
+        draftId: 'draft-test', generated, imagePath: '/tmp/image.png', filePath: '/tmp/image.png',
+        endpointName: 'test', presetId: 'style', endpointId: 'endpoint', seed: 42, durationMs: 100,
+      }).map((block) => block.text).join('\n');
+      assert.ok(text.includes('```novelai\n{"draftId":"draft-test"}\n```'));
+      assert.match(text, /ONLY (?:the|this) ```novelai block/);
+      assert.ok(text.includes('do NOT also embed a Markdown image (![...](...)), file link, or call present'));
+      assert.match(text, /unless the user explicitly (?:asks for the raw|requests the) file path/);
+    }
+  }
+  const workflow = source.slice(source.indexOf("name: 'novelai-studio:workflow'"));
+  assert.match(workflow, /output ONLY the novelai fenced block for each draft or generated image/);
+  assert.ok(workflow.includes('do NOT also embed a Markdown image (![...](...)), link the PNG path, or call present'));
+  assert.ok(workflow.includes('unless the user explicitly asks for raw file paths'));
+});
+
+test('medium preview card uses a horizontal layout with a narrow-screen stacked fallback', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  assert.match(source, /\.nais-medium-card\s*\{[^}]*display: flex;[^}]*flex-direction: row;[^}]*width: fit-content;[^}]*max-width: min\(100%, 780px\)/);
+  assert.match(source, /\.nais-medium-stage img\s*\{[^}]*width: auto;[^}]*max-height: 256px;[^}]*object-fit: contain/);
+  assert.match(source, /\.nais-medium-footer \.nais-tail-title\s*\{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2/);
+  assert.match(source, /@media \(max-width: 560px\)\s*\{\s*\.nais-medium-card\s*\{[^}]*flex-direction: column;[^}]*width: 100%/);
+});
+
+test('medium preview keeps thumbnails and errors in the info column and hides single-image counters', () => {
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const start = source.indexOf('    function createTurnTail(');
+  const end = source.indexOf('    // A Markdown fence', start);
+  assert.ok(start > 0 && end > start);
+  const draft = { title: 'Preview title', presetId: 'style', params: { width: 832, height: 1216 } };
+  const snap = { drafts: { draft: draft }, draftImages: { draft: [] }, inlineTasks: {}, presets: [{ id: 'style', name: 'Style' }], loaded: true };
+  const create = vm.runInNewContext(`${source.slice(start, end)}\ncreateTurnTail`, {
+    h: (type, props, ...children) => ({ type, props, children: children.flat().filter((child) => child != null) }),
+    useStudioBus: () => snap, useState: (initial) => [initial, () => {}], useEffect: () => {},
+    NOVELAI_TURN_DATA_KEY: 'novelai', SparklesIcon: 'SparklesIcon', SidebarOpenIcon: 'SidebarOpenIcon',
+    StudioIcon: 'StudioIcon', StarButton: 'StarButton', Lightbox: 'Lightbox',
+  });
+  const Card = create({}, () => {}, () => {});
+  const byClass = (node, name) => node.children.find((child) => child.props?.className?.split(' ').includes(name));
+  for (const count of [0, 1, 2]) {
+    snap.draftImages.draft = Array.from({ length: count }, (_, i) => ({ id: `img-${i}`, url: `/image-${i}.png`, seed: i, params: draft.params }));
+    snap.inlineTasks.draft = { status: 'running', startedAt: Date.now(), error: 'Test error' };
+    const tree = Card({ inlineItems: [{ draftId: 'draft' }], t: (key) => key });
+    const card = byClass(tree, 'nais-medium-card');
+    assert.equal(card.children.length, 2, 'card must have only stage and info columns');
+    const [stage, footer] = card.children;
+    assert.equal(stage.props.className, 'nais-medium-stage');
+    assert.equal(footer.props.className, 'nais-medium-footer');
+    assert.equal(Boolean(byClass(stage, 'nais-medium-counter')), count > 1);
+    assert.equal(byClass(stage, 'nais-thumbs'), undefined);
+    const [info, actions] = footer.children;
+    assert.equal(info.props.className, 'nais-section');
+    assert.equal(info.props.style.gap, '5px');
+    assert.equal(info.children[0].props.className, 'nais-tail-title');
+    assert.equal(info.children[1].props.className, 'nais-muted');
+    const thumbs = byClass(info, 'nais-thumbs');
+    assert.equal(Boolean(thumbs), count > 1);
+    if (thumbs) assert.equal(thumbs.children.length, count);
+    assert.equal(info.children.at(-1).props.className, 'nais-error');
+    assert.equal(actions.props.className, 'nais-tail-actions');
+    assert.equal(actions.children.length, 4, 'running cards retain generate, cancel, sidebar and fullscreen actions');
+  }
+});
+
 test('client.js prompt syntax tokenizer handles positive/negative weights and unclosed colons', () => {
   const vm = require('node:vm');
   const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');

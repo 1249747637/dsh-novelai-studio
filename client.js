@@ -577,11 +577,18 @@ window.__ModuleLoader__.load({
 .nais-ref-picker img { width: 100%; height: 70px; object-fit: cover; }
 .nais-star-overlay { position: absolute; right: 8px; top: 8px; z-index: 2; }
 .nais-star[data-starred="true"] { color: var(--dsw-alias-state-warning-primary, #bd8828); background: var(--dsw-alias-bg-base); }
-.nais-medium-card { width: 100%; max-width: 460px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; background: var(--dsw-alias-bg-base); }
-.nais-medium-stage { position: relative; min-height: 160px; max-height: 340px; display: flex; align-items: center; justify-content: center; background-color: var(--dsw-alias-bg-module-platform); background-image: radial-gradient(var(--dsw-alias-border-l2) 1px,transparent 1px); background-size: 12px 12px; }
-.nais-medium-stage img { display: block; width: 100%; max-height: 340px; object-fit: contain; }
-.nais-medium-footer { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.nais-medium-card { display: flex; flex-direction: row; align-items: stretch; width: fit-content; max-width: min(100%, 780px); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-base)); }
+.nais-medium-stage { position: relative; flex: 0 0 auto; min-width: 160px; max-width: min(56%, 400px); min-height: 150px; max-height: 256px; display: flex; align-items: center; justify-content: center; background-color: var(--dsw-alias-bg-module-platform); background-image: radial-gradient(var(--dsw-alias-border-l2) 1px, transparent 1px); background-size: 12px 12px; border-right: 1px solid var(--dsw-alias-border-l2); }
+.nais-medium-stage .nais-img-btn { display: flex; align-items: center; justify-content: center; max-width: 100%; max-height: 256px; }
+.nais-medium-stage img { display: block; width: auto; height: auto; max-width: 100%; max-height: 256px; object-fit: contain; border-radius: 0; }
+.nais-medium-footer { flex: 1 1 240px; min-width: 220px; max-width: 360px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 12px 14px; box-sizing: border-box; }
+.nais-medium-footer .nais-tail-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
 .nais-medium-counter { position: absolute; left: 8px; top: 8px; }
+@media (max-width: 560px) {
+  .nais-medium-card { flex-direction: column; width: 100%; }
+  .nais-medium-stage { max-width: 100%; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+  .nais-medium-footer { max-width: 100%; min-width: 0; }
+}
 .nais-gallery-preview { position: relative; }
 .nais-refresh-spin { animation: nais-spin .8s linear infinite; }
 
@@ -4919,15 +4926,17 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
             if (serverImages.length || running) return h('div', { key, className: 'nais-medium-card' },
               h('div', { className: 'nais-medium-stage' },
                 latestImg ? h('button', { type: 'button', className: 'nais-img-btn', 'aria-label': t('card.zoomImage'), onClick: () => setLightboxImg({ items: serverImages, index: selectedIndex }) }, h('img', { src: latestImg.url, alt: titleText, loading: 'lazy' })) : null,
-                latestImg ? h('span', { className: 'nais-badge nais-medium-counter' }, `${selectedIndex + 1} / ${serverImages.length}`) : null,
+                serverImages.length > 1 ? h('span', { className: 'nais-badge nais-medium-counter' }, `${selectedIndex + 1} / ${serverImages.length}`) : null,
                 latestImg ? h(StarButton, { bus, item: latestImg, t, overlay: true, onError: (error) => bus.update({ inlineTasks: { ...bus.getSnapshot().inlineTasks, [key]: { ...bus.getSnapshot().inlineTasks[key], error } } }) }) : null,
                 running ? h('div', { className: 'nais-generating-overlay', style: { position: latestImg ? 'absolute' : 'relative' }, role: 'status' }, h('div', { className: 'nais-spinner' }), `${t('card.generating')} · ${elapsed}s`) : null
               ),
-              serverImages.length > 1 ? h('div', { className: 'nais-thumbs', style: { padding: '8px' } }, serverImages.map((img) => h('button', { key: img.id, type: 'button', className: 'nais-thumb', 'data-active': latestImg.id === img.id, onClick: () => setSelectedImages((prev) => ({ ...prev, [key]: img.id })), 'aria-label': `Seed ${img.seed}` }, h('img', { src: img.url, alt: img.title || titleText, loading: 'lazy' })))) : null,
               h('div', { className: 'nais-medium-footer' },
-                h('div', { className: 'nais-tail-title' }, titleText),
-                h('div', { className: 'nais-muted' }, latestImg ? `Seed ${latestImg.seed} · ${latestImg.params?.width || effectiveDraft.params?.width}×${latestImg.params?.height || effectiveDraft.params?.height}${presetName ? ` · ${presetName}` : ''}` : subParts.join(' · ')),
-                task?.error ? h('div', { className: 'nais-error', role: 'alert' }, task.error) : null,
+                h('div', { className: 'nais-section', style: { gap: '5px' } },
+                  h('div', { className: 'nais-tail-title' }, titleText),
+                  h('div', { className: 'nais-muted' }, latestImg ? `Seed ${latestImg.seed} · ${latestImg.params?.width || effectiveDraft.params?.width}×${latestImg.params?.height || effectiveDraft.params?.height}${presetName ? ` · ${presetName}` : ''}` : subParts.join(' · ')),
+                  serverImages.length > 1 ? h('div', { className: 'nais-thumbs' }, serverImages.map((img) => h('button', { key: img.id, type: 'button', className: 'nais-thumb', 'data-active': latestImg.id === img.id, onClick: () => setSelectedImages((prev) => ({ ...prev, [key]: img.id })), 'aria-label': `Seed ${img.seed}` }, h('img', { src: img.url, alt: img.title || titleText, loading: 'lazy' })))) : null,
+                  task?.error ? h('div', { className: 'nais-error', role: 'alert' }, task.error) : null
+                ),
                 actions
               )
             );
