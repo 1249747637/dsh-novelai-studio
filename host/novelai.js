@@ -453,83 +453,25 @@ export async function testEndpointConnection({ endpoint, token, signal }) {
   if (!token) {
     return { ok: false, message: '尚未保存该端点的 API Token' };
   }
-  if (!endpoint.accountUrl) {
-    // Try third-party /ai/quote-image endpoint if generateUrl uses /ai/generate-image
-    if (/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
-      const quoteUrl = endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/ai/quote-image');
-      try {
-        const quoteBody = JSON.stringify({
-          model: 'nai-diffusion-5-full',
-          action: 'generate',
-          input: 'test',
-          parameters: { width: 832, height: 1216, steps: 28, n_samples: 1, seed: 0 },
-        });
-        const qRes = await httpRequest({
-          url: quoteUrl,
-          method: 'POST',
-          headers: { ...buildAuthHeaders(endpoint, token), 'Content-Type': 'application/json' },
-          body: quoteBody,
-          proxyUrl: endpoint.proxyUrl || '',
-          timeoutMs: 20000,
-          signal,
-        });
-        if (qRes.status >= 200 && qRes.status < 300) {
-          let parsed = null;
-          try { parsed = JSON.parse(qRes.body.toString('utf8')); } catch {}
-          const unitCost = parsed?.unitCost ?? parsed?.cost;
-          return {
-            ok: true,
-            supported: true,
-            message: unitCost !== undefined
-              ? `连接成功 · Key 验证通过（V5 Full 832×1216/28步 单张预计积分: ${unitCost}）`
-              : '连接成功 · Key 验证通过（HTTP 200）',
-          };
-        }
-        if (qRes.status === 401 || qRes.status === 403) {
-          return { ok: false, message: formatUpstreamError(qRes.status, qRes.body, qRes.contentType) };
-        }
-      } catch {
-        // Fall through to generic notice if quote endpoint is unreachable/unsupported
-      }
-    }
+  const balance = await fetchEndpointBalance({ endpoint, token, signal });
+  if (!balance.ok) return balance;
+  if (balance.isQuoteOnly) {
     return {
-      ok: true,
-      supported: false,
-      message: '该自定义端点未填写账户查询 URL，已确认 Token 和生图 URL 已配置，可直接尝试生图。',
+      ok: true, supported: true, isQuoteOnly: true, unitCost: balance.unitCost,
+      message: `连接成功 · Key 验证通过（实时积分报价可用，V5 标准单张: ${balance.unitCost} 积分）`,
     };
   }
-  const res = await httpRequest({
-    url: endpoint.accountUrl,
-    method: 'GET',
-    headers: buildAuthHeaders(endpoint, token),
-    proxyUrl: endpoint.proxyUrl || '',
-    timeoutMs: 25000,
-    signal,
-  });
-  if (res.status < 200 || res.status >= 300) {
-    return { ok: false, message: formatUpstreamError(res.status, res.body, res.contentType) };
+  if (balance.supported) {
+    return {
+      ...balance,
+      message: balance.tier !== undefined || balance.anlas > 0
+        ? `连接成功 · ${balance.tierLabel} · 剩余 Anlas: ${balance.anlas}`
+        : '连接成功（HTTP 200）',
+    };
   }
-  let parsed = null;
-  try {
-    parsed = JSON.parse(res.body.toString('utf8'));
-  } catch {}
-  const tier = parsed?.tier;
-  const fixedSteps = parsed?.trainingStepsLeft?.fixedTrainingStepsLeft ?? 0;
-  const purchasedSteps = parsed?.trainingStepsLeft?.purchasedTrainingSteps ?? 0;
-  const anlas = fixedSteps + purchasedSteps;
-  const tierNames = { 0: 'Free', 1: 'Tablet', 2: 'Scroll', 3: 'Opus' };
-  const tierLabel = tierNames[tier] ?? (tier !== undefined ? `Tier ${tier}` : 'Connected');
   return {
-    ok: true,
-    supported: true,
-    tier,
-    tierLabel,
-    anlas,
-    fixedAnlas: fixedSteps,
-    purchasedAnlas: purchasedSteps,
-    message: parsed?.trainingStepsLeft
-      ? `连接成功 · ${tierLabel} · 剩余 Anlas: ${anlas}`
-      : '连接成功（HTTP 200）',
+    ok: true, supported: false,
+    message: '该自定义端点未填写账户查询 URL，已确认 Token 和生图 URL 已配置，可直接尝试生图。',
   };
 }
 
@@ -547,46 +489,115 @@ function subscriptionBalance(parsed) {
   };
 }
 
-// Quote only: image data never leaves this helper. Empty reference placeholders convey
-// the reference count to relays that price director_reference_images by array length.
+function billingEndpoint(endpoint) {
+  if (/\/billing\/?$/i.test(endpoint?.accountUrl || '')) {
+    return { url: endpoint.accountUrl, explicit: true };
+  }
+  if (endpoint?.id !== 'official' && /^https?:\/\//i.test(endpoint?.generateUrl || '') && /\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+    try {
+      return { url: new URL('/api/billing', endpoint.generateUrl).href, explicit: false };
+    } catch {}
+  }
+  return null;
+}
+
+function parseResponseJson(res) {
+  try { return JSON.parse(res.body.toString('utf8')); } catch { return null; }
+}
+
+function quoteResponseError(res, flags = {}) {
+  return {
+    ok: false, supported: false, ...flags, status: res.status,
+    message: formatUpstreamError(res.status, res.body, res.contentType),
+  };
+}
+
+// Quote only: no user prompts or image bytes are sent. Placeholders convey reference counts.
 export async function fetchEndpointQuote({ endpoint, token, signal, model = 'nai-diffusion-5-full',
-  width = 832, height = 1216, steps = 28, batchCount = 1, preciseRefCount = 0, img2img = null } = {}) {
-  if (!endpoint?.generateUrl || !/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+  width = 832, height = 1216, steps = 28, scale = 5, sampler = 'k_euler_ancestral',
+  noiseSchedule = 'karras', cfgRescale = 0, qualityToggle = true, charCount = 0,
+  batchCount = 1, preciseRefCount = 0, img2img = null } = {}) {
+  if (!token) return { ok: false, supported: false, message: '未配置 Token' };
+  const billing = billingEndpoint(endpoint);
+  const hasQuoteEndpoint = /\/ai\/generate-image\/?$/i.test(endpoint?.generateUrl || '');
+  if (!billing && !hasQuoteEndpoint) {
     return { ok: false, supported: false, message: '该端点未提供兼容的报价 API' };
   }
   const refCount = Math.max(0, Math.min(8, Math.floor(Number(preciseRefCount) || 0)));
   const estimate = estimateGenerationCost({ model, width, height, steps, batchCount, preciseRefCount: refCount, img2img });
+  const count = estimate.batchCount;
   const normalizedModel = isV5MediumModel(model)
     ? (refCount > 0 ? 'nai-diffusion-5-full' : 'nai-diffusion-5-full-medium')
     : model;
-  const parameters = {
-    width: Math.max(64, Number(width) || 832),
-    height: Math.max(64, Number(height) || 1216),
-    steps: estimate.effectiveSteps,
-    n_samples: estimate.batchCount,
-    seed: 0,
-  };
+  const isMedium = isV5MediumModel(normalizedModel);
+  const effectiveSampler = isMedium ? 'k_euler_ancestral' : sampler;
+  const effectiveCfgRescale = isMedium ? 0 : cfgRescale;
+  const w = Math.max(64, Number(width) || 832);
+  const h = Math.max(64, Number(height) || 1216);
+  const request = (url, body) => httpRequest({
+    url, method: 'POST',
+    headers: { ...buildAuthHeaders(endpoint, token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), proxyUrl: endpoint.proxyUrl || '', timeoutMs: 8000, signal,
+  });
+  if (billing) {
+    try {
+      const res = await request(billing.url, { params: {
+        model: normalizedModel, prompt: 'quote', negative: '', size: `${w}x${h}`,
+        steps: estimate.effectiveSteps, scale: Number(scale ?? 5), seed: 0,
+        sampler: effectiveSampler, noiseSchedule: noiseSchedule || 'karras',
+        cfgRescale: Number(effectiveCfgRescale ?? 0), qualityToggle: qualityToggle !== false,
+        transparent: false, characters: Math.max(0, Math.floor(Number(charCount) || 0)),
+        image: Boolean(img2img?.enabled), vibes: [], precise: Array.from({ length: refCount }, () => ({})),
+        mode: img2img?.enabled ? 'img2img' : 'generate', batchCount: count,
+      } });
+      const parsed = parseResponseJson(res);
+      if (res.status >= 200 && res.status < 300) {
+        const unitCost = parsed?.unitCost ?? parsed?.cost;
+        const totalCost = parsed?.totalCost ?? (unitCost != null ? unitCost * count : undefined);
+        if (unitCost != null) {
+          return { ok: true, supported: true, source: 'billing', unitCost, totalCost, count,
+            currency: parsed?.currency || 'credits', validUntil: parsed?.validUntil, quote: parsed };
+        }
+      }
+      if (res.status === 401 || res.status === 403) {
+        return quoteResponseError(res, { supported: true, authError: true });
+      }
+      const errorText = JSON.stringify([parsed?.error, parsed?.message]);
+      if (res.status === 400 && (billing.explicit
+        || (res.contentType.toLowerCase().includes('json') && /model|params|积分|参考/i.test(errorText)))) {
+        return quoteResponseError(res, { supported: true, rejected: true });
+      }
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason || error;
+      if (!hasQuoteEndpoint) {
+        return { ok: false, supported: false, message: error instanceof Error ? error.message : String(error) };
+      }
+      // A relay may expose quote-image but not billing.
+    }
+  }
+  if (!hasQuoteEndpoint) {
+    return { ok: false, supported: false, message: '该端点未提供兼容的报价 API' };
+  }
+  const parameters = { width: w, height: h, steps: estimate.effectiveSteps, n_samples: 1, seed: 0 };
   if (img2img?.enabled) {
     parameters.strength = clampedNumber(img2img.strength, 0.65, 0.01, 0.99);
     parameters.noise = clampedNumber(img2img.noise, 0, 0, 0.99);
   }
   if (refCount > 0) parameters.director_reference_images = Array(refCount).fill('');
   try {
-    const res = await httpRequest({
-      url: endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/ai/quote-image'),
-      method: 'POST',
-      headers: { ...buildAuthHeaders(endpoint, token), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: normalizedModel, action: img2img?.enabled ? 'img2img' : 'generate', input: 'test', parameters }),
-      proxyUrl: endpoint.proxyUrl || '',
-      timeoutMs: 8000,
-      signal,
+    const res = await request(endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/ai/quote-image'), {
+      model: normalizedModel, action: img2img?.enabled ? 'img2img' : 'generate', input: 'quote', parameters,
     });
-    if (res.status < 200 || res.status >= 300) {
-      return { ok: false, supported: false, message: formatUpstreamError(res.status, res.body, res.contentType) };
+    if (res.status === 401 || res.status === 403) {
+      return quoteResponseError(res, { supported: true, authError: true });
     }
-    let quote = null;
-    try { quote = JSON.parse(res.body.toString('utf8')); } catch {}
-    return { ok: true, supported: true, unitCost: quote?.unitCost ?? quote?.cost, quote };
+    if (res.status === 400) return quoteResponseError(res, { supported: true, rejected: true });
+    if (res.status < 200 || res.status >= 300) return quoteResponseError(res);
+    const quote = parseResponseJson(res);
+    const unitCost = quote?.unitCost ?? quote?.cost ?? quote?.costPerPrompt;
+    const totalCost = unitCost != null ? Number((unitCost * count).toFixed(2)) : undefined;
+    return { ok: true, supported: true, source: 'quote-image', unitCost, totalCost, count,
+      currency: quote?.currency || 'credits', quote };
   } catch (error) {
     if (signal?.aborted) throw signal.reason || error;
     return { ok: false, supported: false, message: error instanceof Error ? error.message : String(error) };
@@ -598,6 +609,19 @@ export async function fetchEndpointBalance({ endpoint, token, signal }) {
   if (!endpoint?.generateUrl && !endpoint?.accountUrl) {
     return { ok: false, configured: true, supported: false, message: '未配置生图 API URL' };
   }
+  const quoteBalance = async () => {
+    const quote = await fetchEndpointQuote({ endpoint, token, signal });
+    if (!quote.ok) return { ...quote, configured: true };
+    return {
+      ok: true, configured: true, supported: true, isQuoteOnly: true,
+      unitCost: quote.unitCost, totalCost: quote.totalCost, currency: quote.currency || 'credits',
+      message: '该第三方端点不开放余额查询，已启用实时积分报价',
+    };
+  };
+  // Billing is a POST-only pricing API, not a subscription/balance resource.
+  if (/\/billing\/?$/i.test(endpoint.accountUrl || '') || (!endpoint.accountUrl && billingEndpoint(endpoint))) {
+    return quoteBalance();
+  }
   if (endpoint.accountUrl) {
     try {
       const res = await httpRequest({
@@ -608,42 +632,20 @@ export async function fetchEndpointBalance({ endpoint, token, signal }) {
         timeoutMs: 25000,
         signal,
       });
+      if ((res.status === 404 || res.status === 405) && endpoint.id !== 'official') {
+        return quoteBalance();
+      }
       if (res.status < 200 || res.status >= 300) {
         return { ok: false, configured: true, supported: true, message: formatUpstreamError(res.status, res.body, res.contentType) };
       }
-      let parsed = null;
-      try { parsed = JSON.parse(res.body.toString('utf8')); } catch {}
-      return { ok: true, configured: true, supported: true, ...subscriptionBalance(parsed) };
+      return { ok: true, configured: true, supported: true, ...subscriptionBalance(parseResponseJson(res)) };
     } catch (error) {
       if (signal?.aborted) throw signal.reason || error;
       return { ok: false, configured: true, supported: true, message: error instanceof Error ? error.message : String(error) };
     }
   }
-  if (/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
-    try {
-      const res = await httpRequest({
-        url: endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/user/subscription'),
-        method: 'GET',
-        headers: buildAuthHeaders(endpoint, token),
-        proxyUrl: endpoint.proxyUrl || '',
-        timeoutMs: 8000,
-        signal,
-      });
-      if (res.status === 200) {
-        let parsed = null;
-        try { parsed = JSON.parse(res.body.toString('utf8')); } catch {}
-        if (parsed?.trainingStepsLeft || parsed?.tier !== undefined) {
-          return { ok: true, configured: true, supported: true, ...subscriptionBalance(parsed), isRelayVirtual: true };
-        }
-      }
-    } catch (error) {
-      if (signal?.aborted) throw signal.reason || error;
-      // Relays may not implement subscription lookup; try their non-generating quote API.
-    }
-    const quote = await fetchEndpointQuote({ endpoint, token, signal });
-    if (quote.ok) {
-      return { ok: true, configured: true, supported: true, unitCost: quote.unitCost, isQuoteOnly: true };
-    }
+  if (/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl || '')) {
+    return quoteBalance();
   }
   return { ok: true, configured: true, supported: false };
 }

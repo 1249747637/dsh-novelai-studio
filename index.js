@@ -76,6 +76,26 @@ function openNativeFolder(targetFile, targetDir) {
   });
 }
 
+function collectOutputDirs(state, dataDir) {
+  const dirs = new Map();
+  // History is newest-first; stable sorting preserves recency when counts tie.
+  for (const item of state.history || []) {
+    if (!item.filePath) continue;
+    const dir = dirname(resolve(item.filePath));
+    const entry = dirs.get(dir) || { dir, label: dir.split(/[\\/]+/).slice(-2).join('/'), count: 0 };
+    entry.count++;
+    dirs.set(dir, entry);
+  }
+  const ranked = [...dirs.values()].sort((a, b) => b.count - a.count);
+  if (state.outputDir) {
+    const dir = resolve(state.outputDir);
+    return [dirs.get(dir) || { dir, label: dir.split(/[\\/]+/).slice(-2).join('/'), count: 0 }, ...ranked.filter((entry) => entry.dir !== dir)];
+  }
+  if (ranked.length) return ranked;
+  const dir = resolve(join(dataDir, 'outputs'));
+  return [{ dir, label: dir.split(/[\\/]+/).slice(-2).join('/'), count: 0 }];
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -185,21 +205,30 @@ function createStudioService(ctx) {
     return { ok: true, removedCount: removed.length, history: store.state.history };
   }
 
-  async function openFolder({ imageId, cwd = '' } = {}) {
+  async function openFolder({ imageId, dir, cwd = '' } = {}) {
     const state = await store.ensureLoaded();
-    const record = state.history.find((item) => item.id === imageId);
-    let targetFile = '';
-    if (record?.filePath && (await stat(record.filePath).catch(() => null))?.isFile()) targetFile = resolve(record.filePath);
-    const draftCwd = (record?.draftId ? state.drafts[record.draftId]?.cwd : '') || '';
-    const targetDir = targetFile ? dirname(targetFile) : resolve(state.outputDir || (cwd || draftCwd ? join(cwd || draftCwd, 'novelai-outputs') : join(dataDir, 'outputs')));
+    if (imageId) {
+      const record = state.history.find((item) => item.id === imageId);
+      if (!record?.filePath || !(await stat(record.filePath).catch(() => null))?.isFile()) throw new Error('图片文件不存在');
+      const targetFile = resolve(record.filePath);
+      await openNativeFolder(targetFile, dirname(targetFile));
+      return { ok: true, path: targetFile };
+    }
+    const outputDirs = collectOutputDirs(state, dataDir);
+    let targetDir;
+    if (dir) {
+      targetDir = resolve(dir);
+      const allowed = [...outputDirs.map((entry) => resolve(entry.dir)), resolve(join(dataDir, 'outputs'))];
+      if (!allowed.includes(targetDir)) throw new Error('不允许打开此目录');
+    } else {
+      targetDir = resolve(state.outputDir || outputDirs.find((entry) => entry.count > 0)?.dir || join(dataDir, 'outputs'));
+    }
     await mkdir(targetDir, { recursive: true });
     const opener = ctx.get('openInApp');
-    const reveal = opener && (opener.reveal || opener.revealFile || opener.showItemInFolder);
     const open = opener && (opener.open || opener.openPath);
-    if (targetFile && typeof reveal === 'function') await reveal.call(opener, targetFile);
-    else if (typeof open === 'function') await open.call(opener, targetDir);
-    else await openNativeFolder(targetFile, targetDir);
-    return { ok: true, path: targetFile || targetDir };
+    if (typeof open === 'function') await open.call(opener, targetDir);
+    else await openNativeFolder('', targetDir);
+    return { ok: true, path: targetDir };
   }
 
   async function getBalance(endpointId, signal) {
@@ -217,12 +246,14 @@ function createStudioService(ctx) {
     const config = { ...state.defaults, ...input };
     const estimate = estimateGenerationCost(config);
     let remoteQuote = null;
-    if (input.remoteQuote === true && endpoint.id !== 'official' && /\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+    if (input.remoteQuote === true && endpoint.id !== 'official') {
       const token = await resolveToken(endpoint.credentialRef);
       // Only pass scalar quote inputs, never image data or user prompts.
       remoteQuote = await fetchEndpointQuote({
         endpoint, token, signal, model: config.model, width: config.width, height: config.height,
-        steps: config.steps, batchCount: config.batchCount, preciseRefCount: config.preciseRefCount,
+        steps: config.steps, scale: config.scale, sampler: config.sampler, noiseSchedule: config.noiseSchedule,
+        cfgRescale: config.cfgRescale, qualityToggle: config.qualityToggle, charCount: config.charCount,
+        batchCount: config.batchCount, preciseRefCount: config.preciseRefCount,
         img2img: config.img2img ? { enabled: Boolean(config.img2img.enabled), strength: config.img2img.strength } : null,
       });
     }
@@ -284,6 +315,7 @@ function createStudioService(ctx) {
       activePresetId: state.activePresetId,
       applyStylePreset: state.applyStylePreset !== false,
       outputDir: state.outputDir,
+      outputDirs: collectOutputDirs(state, dataDir),
       maxConcurrency: state.maxConcurrency,
       defaultOutputDir: join(dataDir, 'outputs'),
       defaults: state.defaults,
