@@ -167,8 +167,8 @@ test('StudioStore supports large history, protects starred images, and cleans un
   }
 });
 
-test('buildNovelAiPayload handles Img2Img, V5/V4.5 Precise Reference, V5 Medium auto-upgrade, and Anlas estimates', async () => {
-  const { buildNovelAiPayload, estimateGenerationCost } = await import('../host/novelai.js');
+test('buildNovelAiPayload handles Img2Img, V5/V4.5 Precise Reference, and V5 Medium auto-upgrade', async () => {
+  const { buildNovelAiPayload } = await import('../host/novelai.js');
   const { DEFAULT_PARAMS } = await import('../host/store.js');
 
   // 1. Img2Img payload
@@ -211,20 +211,6 @@ test('buildNovelAiPayload handles Img2Img, V5/V4.5 Precise Reference, V5 Medium 
   });
   assert.deepEqual(v45RefBuilt.payload.parameters.director_reference_strength_values, [0.85]);
   assert.deepEqual(v45RefBuilt.payload.parameters.director_reference_secondary_strength_values, [0.3]);
-
-  // 4. Cost estimation: Opus standard free vs Precise Ref (+5/ref) vs Oversize
-  const freeEst = estimateGenerationCost({ model: 'nai-diffusion-5-full', width: 832, height: 1216, steps: 28, batchCount: 4, tier: 3 });
-  assert.equal(freeEst.totalAnlas, 0);
-  assert.equal(freeEst.isOpusFree, true);
-
-  const refEst = estimateGenerationCost({ model: 'nai-diffusion-5-full', width: 832, height: 1216, steps: 28, batchCount: 3, tier: 3, preciseRefCount: 2 });
-  assert.equal(refEst.baseAnlas, 0);
-  assert.equal(refEst.refAnlas, 10);
-  assert.equal(refEst.totalAnlas, 30);
-
-  const largeEst = estimateGenerationCost({ model: 'nai-diffusion-5-full', width: 1024, height: 1536, steps: 28, batchCount: 1, tier: 3 });
-  assert.ok(largeEst.totalAnlas > 0);
-  assert.ok(largeEst.reasons.includes('oversize'));
 });
 
 test('index.js tools expose center on novelai_generate and auto-enable useCoords only when center is passed', () => {
@@ -236,7 +222,7 @@ test('index.js tools expose center on novelai_generate and auto-enable useCoords
   assert.ok(indexSrc.includes('useCoords'), 'tools must auto-enable useCoords when explicit center coordinates are provided');
 });
 
-test('client.js prompt syntax tokenizer and cost helper handle positive/negative weights, unclosed colons, and unknown balance tier', () => {
+test('client.js prompt syntax tokenizer handles positive/negative weights and unclosed colons', () => {
   const vm = require('node:vm');
   const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
   const tokStart = clientSrc.indexOf('    function tokenizeNaiPrompt(');
@@ -251,18 +237,6 @@ test('client.js prompt syntax tokenizer and cost helper handle positive/negative
   assert.equal(tokens.find((t) => t.kind === 'curly').text, '{soft light}');
   assert.equal(tokens.find((t) => t.kind === 'square').text, '[blurry]');
   assert.equal(tokens.find((t) => t.kind === 'warning').text, '1.5::unclosed');
-
-  const estStart = clientSrc.indexOf('    function estimateGenerationCost(');
-  const estEnd = clientSrc.indexOf('    function StarButton(', estStart);
-  assert.ok(estStart > 0 && estEnd > estStart);
-  const estClient = vm.runInNewContext(
-    'const isV5MediumModel = (m) => String(m||"").includes("5-full-medium");\n' +
-    clientSrc.slice(estStart, estEnd) + '\nestimateGenerationCost'
-  );
-  // Unknown/loading balance defaults to standard tier (0 extra Anlas for 832x1216 @ 28 steps)
-  assert.equal(estClient({ model: 'nai-diffusion-5-full', width: 832, height: 1216, steps: 28 }, undefined, [], 3).totalAnlas, 0);
-  // Precise ref adds +5 per ref per image
-  assert.equal(estClient({ model: 'nai-diffusion-5-full', width: 832, height: 1216, steps: 28 }, { tier: 3 }, [{ enabled: true }], 2).totalAnlas, 10);
 });
 
 async function withRelay(handler, run) {
@@ -290,125 +264,89 @@ async function withRelay(handler, run) {
   finally { await new Promise((resolve) => server.close(resolve)); }
 }
 
-test('WindIslands billing quotes batches without uploads; balance and connection never GET billing', async () => {
-  const { fetchEndpointQuote, fetchEndpointBalance, testEndpointConnection } = await import('../host/novelai.js');
-  await withRelay((req) => req.method === 'POST' && req.url === '/api/billing'
-    ? { body: { cost: 5, unitCost: 5, totalCost: req.body.params.batchCount * 5, count: req.body.params.batchCount, currency: 'credits', validUntil: 'later' } }
-    : { status: 405, body: { error: 'GET billing forbidden' } }, async ({ endpoint, requests }) => {
-    const quote = await fetchEndpointQuote({ endpoint, token: 'test-key', batchCount: 3, scale: 6, sampler: 'k_dpmpp_2m', noiseSchedule: 'native', cfgRescale: .2, qualityToggle: false, charCount: 2, preciseRefCount: 2, img2img: { enabled: true, imageBase64: 'MUST_NOT_UPLOAD' } });
-    assert.equal(quote.ok, true);
-    assert.equal(quote.source, 'billing');
-    assert.equal(quote.unitCost, 5);
-    assert.equal(quote.totalCost, 15);
-    assert.equal(quote.count, 3);
-    assert.equal(quote.validUntil, 'later');
+test('Manual connection test validates configuration and skips missing account URLs and billing APIs', async () => {
+  const { testEndpointConnection } = await import('../host/novelai.js');
+  const fallback = {
+    ok: true, supported: false,
+    message: '已确认 Token 和生图 URL 已配置（第三方端点不统一提供余额查询，可直接尝试生图）。',
+  };
+  await withRelay(() => ({ status: 500, body: { error: 'must not request billing' } }), async ({ endpoint, origin, requests }) => {
+    for (const missing of [undefined, {}, { accountUrl: endpoint.accountUrl }]) {
+      const result = await testEndpointConnection({ endpoint: missing, token: 'key' });
+      assert.equal(result.ok, false);
+      assert.equal(result.message, '未配置生图 API URL');
+    }
+    const missingToken = await testEndpointConnection({ endpoint, token: '' });
+    assert.equal(missingToken.ok, false);
+    assert.equal(missingToken.message, '尚未保存该端点的 API Token');
+    for (const accountUrl of ['', undefined, endpoint.accountUrl, `${origin}/custom/BILLING/`]) {
+      assert.deepEqual(await testEndpointConnection({ endpoint: { ...endpoint, accountUrl }, token: 'key' }), fallback);
+    }
+    assert.equal(requests.length, 0, 'configuration-only checks must not contact any API');
+  });
+});
+
+test('Manual connection test reads subscription details only from the configured account URL', async () => {
+  const { testEndpointConnection } = await import('../host/novelai.js');
+  await withRelay(() => ({ body: { tier: 3, trainingStepsLeft: { fixedTrainingStepsLeft: 100, purchasedTrainingSteps: 23 } } }), async ({ endpoint, origin, requests }) => {
+    const result = await testEndpointConnection({ endpoint: { ...endpoint, id: 'official', accountUrl: `${origin}/user/subscription` }, token: 'test-key' });
+    assert.deepEqual(result, { ok: true, supported: true, message: '连接成功 · Opus · 剩余 Anlas: 123' });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].method, 'GET');
+    assert.equal(requests[0].url, '/user/subscription');
     assert.equal(requests[0].headers.authorization, 'Bearer test-key');
-    assert.deepEqual(requests[0].body, { params: {
-      model: 'nai-diffusion-5-full', prompt: 'quote', negative: '', size: '832x1216', steps: 28,
-      scale: 6, seed: 0, sampler: 'k_dpmpp_2m', noiseSchedule: 'native', cfgRescale: .2,
-      qualityToggle: false, transparent: false, characters: 2, image: true, vibes: [], precise: [{}, {}], mode: 'img2img', batchCount: 3,
-    } });
-    const balance = await fetchEndpointBalance({ endpoint, token: 'test-key' });
-    assert.equal(balance.ok, true);
-    assert.equal(balance.isQuoteOnly, true);
-    assert.equal(balance.unitCost, 5);
-    assert.equal(balance.totalCost, 5);
-    assert.equal(balance.currency, 'credits');
-    assert.equal('anlas' in balance, false);
-    const connection = await testEndpointConnection({ endpoint, token: 'test-key' });
-    assert.equal(connection.ok, true);
-    assert.equal(connection.isQuoteOnly, true);
-    assert.equal(connection.unitCost, 5);
-    assert.match(connection.message, /Key 验证通过/);
-    assert.equal(requests.length, 3);
-    assert.ok(requests.every((req) => req.method === 'POST' && req.url === '/api/billing'));
+    assert.equal(requests[0].body, null);
   });
 });
 
-test('Billing cost fallback, explicit custom billing URL, and Medium normalization', async () => {
-  const { fetchEndpointQuote } = await import('../host/novelai.js');
-  await withRelay(() => ({ body: { cost: 2 } }), async ({ endpoint, origin, requests }) => {
-    const custom = { ...endpoint, accountUrl: `${origin}/custom/billing/` };
-    const medium = await fetchEndpointQuote({ endpoint: custom, token: 'key', model: 'nai-diffusion-5-medium', steps: 50, sampler: 'other', cfgRescale: .9, batchCount: 10 });
-    assert.equal(medium.totalCost, 20);
-    assert.equal(requests[0].url, '/custom/billing/');
-    assert.equal(requests[0].body.params.model, 'nai-diffusion-5-full-medium');
-    assert.equal(requests[0].body.params.steps, 14);
-    assert.equal(requests[0].body.params.sampler, 'k_euler_ancestral');
-    assert.equal(requests[0].body.params.cfgRescale, 0);
-    await fetchEndpointQuote({ endpoint, token: 'key', model: 'nai-diffusion-5-full-medium', steps: 32, preciseRefCount: 1 });
-    assert.equal(requests[1].body.params.model, 'nai-diffusion-5-full');
-    assert.equal(requests[1].body.params.steps, 32);
-    const missing = await fetchEndpointQuote({ endpoint, token: '' });
-    assert.equal(missing.supported, false);
-    assert.equal(missing.message, '未配置 Token');
-    assert.equal(requests.length, 2);
-  });
-});
-
-test('Quote-image fallback always requests one sample and multiplies unit cost locally, including URL prefixes', async () => {
-  const { fetchEndpointQuote } = await import('../host/novelai.js');
-  for (const status of [404, 405]) {
-    await withRelay((req) => req.url === '/api/billing'
-      ? { status, body: { error: 'not supported' } }
-      : { body: { cost: 9, unitCost: 1.11, currency: 'credits' } }, async ({ endpoint, origin, requests }) => {
-      const result = await fetchEndpointQuote({ endpoint: { ...endpoint, accountUrl: '', generateUrl: `${origin}/api/ai/generate-image` }, token: 'key', batchCount: 3 });
-      assert.equal(result.source, 'quote-image');
-      assert.equal(result.unitCost, 1.11);
-      assert.equal(result.totalCost, 3.33);
-      assert.equal(requests[1].url, '/api/ai/quote-image');
-      assert.deepEqual(requests[1].body, { model: 'nai-diffusion-5-full', action: 'generate', input: 'quote', parameters: { width: 832, height: 1216, steps: 28, n_samples: 1, seed: 0 } });
-      await fetchEndpointQuote({ endpoint, token: 'key', batchCount: 10, preciseRefCount: 2, img2img: { enabled: true, strength: .5 } });
-      assert.equal(requests[3].body.parameters.n_samples, 1);
-      assert.equal(requests[3].body.parameters.director_reference_images.length, 2);
-      assert.equal(requests[3].body.action, 'img2img');
+test('Manual connection test accepts other successful account responses without subscription data', async () => {
+  const { testEndpointConnection } = await import('../host/novelai.js');
+  for (const response of [
+    { body: {} },
+    { body: null },
+    { contentType: 'text/html', body: 'not subscription JSON' },
+    { status: 201, body: { trainingStepsLeft: { fixedTrainingStepsLeft: 50 } } },
+    { status: 204 },
+  ]) {
+    await withRelay(() => response, async ({ endpoint, origin, requests }) => {
+      const result = await testEndpointConnection({ endpoint: { ...endpoint, accountUrl: `${origin}/account` }, token: 'key' });
+      assert.deepEqual(result, { ok: true, supported: true, message: '连接成功（HTTP 200）' });
+      assert.equal(requests.length, 1);
     });
   }
 });
 
-test('Relay quotes preserve actionable billing and quote-image rejections and authentication errors', async () => {
-  const { fetchEndpointQuote, fetchEndpointBalance, testEndpointConnection } = await import('../host/novelai.js');
-  for (const status of [400, 401, 403]) {
-    await withRelay(() => ({ status, body: { error: 'model params: V5 不支持此参考组合' } }), async ({ endpoint, requests }) => {
-      for (const fn of [fetchEndpointQuote, fetchEndpointBalance, testEndpointConnection]) {
-        const result = await fn({ endpoint, token: 'key' });
+test('Manual connection test preserves account authentication and upstream errors', async () => {
+  const { testEndpointConnection } = await import('../host/novelai.js');
+  for (const status of [400, 401, 403, 500]) {
+    await withRelay(() => ({ status, body: { error: 'account request rejected' } }), async ({ endpoint, origin, requests }) => {
+      for (const id of ['official', 'relay']) {
+        const result = await testEndpointConnection({ endpoint: { ...endpoint, id, accountUrl: `${origin}/account` }, token: 'key' });
         assert.equal(result.ok, false);
-        assert.equal(result.status, status);
         assert.equal(result.supported, true);
-        assert.equal(status === 400 ? result.rejected : result.authError, true);
-        assert.match(result.message, /V5 不支持此参考组合/);
+        assert.match(result.message, /account request rejected/);
       }
-      assert.equal(requests.length, 3, 'errors must not be hidden by falling back');
-      if (status === 400) {
-        const derived = await fetchEndpointQuote({ endpoint: { ...endpoint, accountUrl: '' }, token: 'key' });
-        assert.equal(derived.rejected, true);
-        assert.equal(requests.length, 4);
-      }
+      assert.equal(requests.length, 2, 'account errors must not trigger billing or quote requests');
+      assert.ok(requests.every((req) => req.method === 'GET' && req.url === '/account'));
     });
   }
-  await withRelay((req) => req.url === '/api/billing' ? { status: 404, body: {} } : { status: 400, body: { message: 'unsupported parameters' } }, async ({ endpoint, requests }) => {
-    const result = await fetchEndpointQuote({ endpoint, token: 'key', batchCount: 3 });
-    assert.equal(result.rejected, true);
-    assert.equal(result.status, 400);
-    assert.match(result.message, /unsupported parameters/);
-    assert.equal(requests[1].body.parameters.n_samples, 1);
-  });
 });
 
-test('Nonofficial subscription 404/405 and blank account URLs recover through billing quotes', async () => {
-  const { fetchEndpointBalance, testEndpointConnection } = await import('../host/novelai.js');
+test('Manual connection test treats nonofficial account 404/405 as unsupported without further requests', async () => {
+  const { testEndpointConnection } = await import('../host/novelai.js');
   for (const status of [404, 405]) {
-    await withRelay((req) => req.method === 'GET' ? { status, body: { error: 'no subscription API' } } : { body: { unitCost: 5 } }, async ({ endpoint, origin, requests }) => {
-      for (const fn of [fetchEndpointBalance, testEndpointConnection]) {
-        const result = await fn({ endpoint: { ...endpoint, accountUrl: `${origin}/user/subscription` }, token: 'key' });
-        assert.equal(result.ok, true);
-        assert.equal(result.isQuoteOnly, true);
-      }
-      assert.deepEqual(requests.map((req) => req.method), ['GET', 'POST', 'GET', 'POST']);
-      const blank = await fetchEndpointBalance({ endpoint: { ...endpoint, accountUrl: '' }, token: 'key' });
-      assert.equal(blank.isQuoteOnly, true);
-      const official = await fetchEndpointBalance({ endpoint: { ...endpoint, id: 'official', accountUrl: `${origin}/user/subscription` }, token: 'key' });
-      assert.equal(official.ok, false, 'official subscription errors must not silently become relay quotes');
+    await withRelay(() => ({ status, body: { error: 'no subscription API' } }), async ({ endpoint, origin, requests }) => {
+      const accountUrl = `${origin}/user/subscription`;
+      const result = await testEndpointConnection({ endpoint: { ...endpoint, accountUrl }, token: 'key' });
+      assert.deepEqual(result, {
+        ok: true, supported: false,
+        message: '已确认 Token 和生图 URL 已配置（第三方端点不统一提供余额查询，可直接尝试生图）。',
+      });
+      assert.equal(requests.length, 1);
+      const official = await testEndpointConnection({ endpoint: { ...endpoint, id: 'official', accountUrl }, token: 'key' });
+      assert.equal(official.ok, false, 'official subscription errors must remain visible');
+      assert.equal(requests.length, 2);
+      assert.ok(requests.every((req) => req.method === 'GET' && req.url === '/user/subscription'));
     });
   }
 });
@@ -472,24 +410,6 @@ test('Public outputDirs and openFolder prioritize largest history folder, allow 
     assert.equal(publicState.outputDirs[0].dir, path.join(tmp, 'outputs'));
     assert.equal((await service.openFolder()).path, path.join(tmp, 'outputs'));
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-});
-
-test('Service remote quote forwards all pricing fields but no prompt or image bytes', async () => {
-  const state = { activeEndpointId: 'relay', endpoints: [{ id: 'relay', generateUrl: 'http://example.test/custom', credentialRef: 'key' }], defaults: { model: 'nai-diffusion-5-full' } };
-  const calls = [];
-  const service = loadStudioService(state, os.tmpdir(), [], {
-    estimateGenerationCost: () => ({}), fetchEndpointQuote: async (args) => { calls.push(args); return { ok: true, totalCost: 15 }; },
-  });
-  const fields = { model: 'nai-diffusion-4-5-full', width: 1216, height: 832, steps: 30, scale: 6, sampler: 'k_dpmpp_2m', noiseSchedule: 'native', cfgRescale: .3, qualityToggle: false, charCount: 2, batchCount: 3, preciseRefCount: 1 };
-  const result = await service.quoteGeneration({ ...fields, remoteQuote: true, prompt: 'PRIVATE', img2img: { enabled: true, strength: .6, imageBase64: 'PRIVATE_IMAGE' } });
-  assert.equal(result.remoteQuote.totalCost, 15);
-  for (const [key, value] of Object.entries(fields)) assert.equal(calls[0][key], value, key);
-  assert.equal(calls[0].token, 'test-key');
-  assert.equal(calls[0].img2img.strength, .6);
-  assert.equal(JSON.stringify(calls).includes('PRIVATE'), false);
-  state.endpoints[0].id = state.activeEndpointId = 'official';
-  await service.quoteGeneration({ remoteQuote: true });
-  assert.equal(calls.length, 1);
 });
 
 test('V5 precise references use transparent closest-bucket cover crop; V4.5 retains black contain padding', async () => {

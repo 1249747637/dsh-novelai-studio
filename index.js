@@ -18,9 +18,6 @@ import {
   MODEL_CATALOG,
   composeFinalPrompts,
   generateImageWithEndpoint,
-  estimateGenerationCost,
-  fetchEndpointBalance,
-  fetchEndpointQuote,
   testEndpointConnection,
 } from './host/novelai.js';
 import { parseNovelAiPngMetadata } from './host/png-meta.js';
@@ -229,35 +226,6 @@ function createStudioService(ctx) {
     if (typeof open === 'function') await open.call(opener, targetDir);
     else await openNativeFolder('', targetDir);
     return { ok: true, path: targetDir };
-  }
-
-  async function getBalance(endpointId, signal) {
-    const state = await store.ensureLoaded();
-    const endpoint = state.endpoints.find((item) => item.id === (endpointId || state.activeEndpointId));
-    if (!endpoint) throw new Error(`未找到上游端点: ${endpointId}`);
-    const balance = await fetchEndpointBalance({ endpoint, token: await resolveToken(endpoint.credentialRef), signal });
-    return { ok: true, endpointId: endpoint.id, ...balance };
-  }
-
-  async function quoteGeneration(input, signal) {
-    const state = await store.ensureLoaded();
-    const endpoint = state.endpoints.find((item) => item.id === (input.endpointId || state.activeEndpointId));
-    if (!endpoint) throw new Error(`未找到上游端点: ${input.endpointId}`);
-    const config = { ...state.defaults, ...input };
-    const estimate = estimateGenerationCost(config);
-    let remoteQuote = null;
-    if (input.remoteQuote === true && endpoint.id !== 'official') {
-      const token = await resolveToken(endpoint.credentialRef);
-      // Only pass scalar quote inputs, never image data or user prompts.
-      remoteQuote = await fetchEndpointQuote({
-        endpoint, token, signal, model: config.model, width: config.width, height: config.height,
-        steps: config.steps, scale: config.scale, sampler: config.sampler, noiseSchedule: config.noiseSchedule,
-        cfgRescale: config.cfgRescale, qualityToggle: config.qualityToggle, charCount: config.charCount,
-        batchCount: config.batchCount, preciseRefCount: config.preciseRefCount,
-        img2img: config.img2img ? { enabled: Boolean(config.img2img.enabled), strength: config.img2img.strength } : null,
-      });
-    }
-    return { ok: true, estimate, remoteQuote };
   }
 
   function decoratePresets(presets) {
@@ -773,8 +741,6 @@ function createStudioService(ctx) {
     toggleHistoryStar,
     clearUnstarred,
     openFolder,
-    getBalance,
-    quoteGeneration,
   };
 }
 
@@ -823,13 +789,6 @@ export function apply(ctx) {
 
     reg('/gallery/clear-unstarred', ['POST'], async (request) => jsonResponse(await service.clearUnstarred(await readJsonBody(request))));
     reg('/open-folder', ['POST'], async (request) => jsonResponse(await service.openFolder(await readJsonBody(request))));
-
-    reg('/balance', ['GET'], async (request) => {
-      const endpointId = new URL(request.url, 'http://localhost').searchParams.get('endpointId') || '';
-      return jsonResponse(await service.getBalance(endpointId, request.signal));
-    });
-
-    reg('/quote', ['POST'], async (request) => jsonResponse(await service.quoteGeneration(await readJsonBody(request), request.signal)));
 
     reg('/draft', ['GET'], async (request) => {
       const url = new URL(request.url, 'http://localhost');

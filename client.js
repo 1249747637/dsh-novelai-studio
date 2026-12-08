@@ -292,22 +292,6 @@ window.__ModuleLoader__.load({
         'png.import': '导入原图反推',
         'png.imported': '已从 PNG 原图导入提示词与参数',
         'png.onlyPng': '请选择 PNG 原图',
-        'balance.refresh': '点击刷新余额',
-        'balance.unavailable': '余额暂不可用',
-        'balance.quote': '单张',
-        'balance.liveQuote': '实时报价',
-        'balance.base': '基础',
-        'cost.loading': '报价计算中…',
-        'cost.rejected': '参数不支持',
-        'balance.credits': '积分',
-        'cost.estimate': '预计',
-        'cost.size': '超规格尺寸',
-        'cost.steps': '步数 >28',
-        'cost.refs': '精准参考 +5×',
-        'cost.batch': '批量 ×',
-        'cost.base': '基础 Anlas',
-        'cost.unknownTier': '等级未知，按非 Opus 估算',
-        'cost.quoteHint': '中转积分报价；参考图与超规格费用以端点实际计费为准',
       },
       en: {
         'brand.title': 'NovelAI Studio',
@@ -557,22 +541,6 @@ window.__ModuleLoader__.load({
         'png.import': 'Import original PNG',
         'png.imported': 'Imported prompts and parameters from the original PNG',
         'png.onlyPng': 'Please select an original PNG',
-        'balance.refresh': 'Click to refresh balance',
-        'balance.unavailable': 'Balance unavailable',
-        'balance.quote': 'Per image',
-        'balance.liveQuote': 'Live quote',
-        'balance.base': 'Base',
-        'cost.loading': 'Calculating quote…',
-        'cost.rejected': 'Unsupported parameters',
-        'balance.credits': 'credits',
-        'cost.estimate': 'Estimated',
-        'cost.size': 'Oversized resolution',
-        'cost.steps': 'Steps >28',
-        'cost.refs': 'Precise references +5×',
-        'cost.batch': 'Batch ×',
-        'cost.base': 'Base Anlas',
-        'cost.unknownTier': 'Unknown tier; estimated without Opus discount',
-        'cost.quoteHint': 'Relay credit quote; reference and oversized-image charges depend on the endpoint',
       },
     };
 
@@ -615,7 +583,6 @@ window.__ModuleLoader__.load({
 .nais-medium-footer { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .nais-medium-counter { position: absolute; left: 8px; top: 8px; }
 .nais-gallery-preview { position: relative; }
-.nais-balance-pill { max-width: 100%; font-variant-numeric: tabular-nums; }
 .nais-refresh-spin { animation: nais-spin .8s linear infinite; }
 
 @keyframes nais-spin {
@@ -2353,20 +2320,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       } catch { return ''; }
     }
 
-    function estimateGenerationCost(params, balance, refs, count, img2img = null) {
-      const refCount = (refs || []).filter((r) => r.enabled !== false).length;
-      const pixels = Math.max(64, Number(params.width) || 832) * Math.max(64, Number(params.height) || 1216);
-      const medium = isV5MediumModel(params.model) && !refCount;
-      const steps = medium ? 14 : Math.max(1, Math.min(50, Number(params.steps) || 28));
-      const free = pixels <= 1048576 && steps <= 28 && Number(balance?.tier ?? 3) >= 3;
-      let rawBase = Math.ceil(2.951823174884865e-6 * pixels + 5.753298233447344e-7 * pixels * steps);
-      if (img2img?.enabled) rawBase = Math.max(2, Math.ceil(rawBase * Math.max(.1, Number(img2img.strength ?? .65))));
-      if (medium) rawBase = Math.max(2, Math.ceil(rawBase * .5));
-      const base = free ? 0 : Math.max(2, rawBase);
-      const batch = Math.max(1, Math.min(10, Math.floor(Number(count) || 1)));
-      return { totalAnlas: (base + 5 * refCount) * batch, base, refCount, pixels, steps, medium };
-    }
-
     function StarButton({ bus, item, t, onError, overlay = false }) {
       const snap = useStudioBus(bus);
       const [busy, setBusy] = useState(false);
@@ -2379,18 +2332,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           finally { setBusy(false); }
         },
       }, latest.starred ? '★' : '☆');
-    }
-
-    function BalancePill({ bus, endpointId, t }) {
-      const snap = useStudioBus(bus);
-      const balance = snap.balanceByEndpoint[endpointId];
-      useEffect(() => { if (endpointId && snap.loaded && !balance) void bus.fetchBalance(endpointId); }, [bus, endpointId, snap.loaded]);
-      const warning = balance?.ok === false && balance?.message;
-      const label = warning ? `⚠ ${balance.message}`
-        : balance?.anlas != null && !balance?.isQuoteOnly ? `${balance.tierLabel ? `${balance.tierLabel} · ` : ''}${Number(balance.anlas).toLocaleString()} Anlas`
-        : balance?.isQuoteOnly && balance.unitCost != null ? `${t('balance.liveQuote')} · ${t('balance.base')} ${balance.unitCost} ${t('balance.credits')}` : t('balance.unavailable');
-      return h('button', { type: 'button', className: `nais-btn nais-btn-sm nais-balance-pill${warning ? ' nais-badge-warn' : ''}`, disabled: balance?.loading, title: `${t('balance.refresh')}${balance?.message ? ` · ${balance.message}` : ''}`, onClick: () => void bus.fetchBalance(endpointId, true) },
-        h('span', { className: balance?.loading ? 'nais-refresh-spin' : '' }, h(RefreshIcon, { size: 11 })), label);
     }
 
     // --- Shared client-side store so inline cards & right sidebar stay in sync ---
@@ -2501,7 +2442,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         drafts: {},
         draftImages: {},
         inlineTasks: {},
-        balanceByEndpoint: {},
         deleteFile: (() => { try { return window.localStorage.getItem('dsh.novelai-studio.v1.deleteFile') === 'true'; } catch { return false; } })(),
         sidebarDraft: cachedSidebar && typeof cachedSidebar === 'object' ? cachedSidebar : null,
         sidebarSyncRev: 0,
@@ -2518,8 +2458,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       let refreshRequestSeq = 0;
       const deletedImageIds = new Set();
       const starredOverrides = new Map();
-      const balanceRequests = new Map();
-      const balanceRefreshPending = new Set();
       const inlineDraftIds = new Map();
       const normalizeImages = (list) => (list || []).filter((x) => !deletedImageIds.has(x.id)).map((x) => starredOverrides.has(x.id) ? { ...x, starred: starredOverrides.get(x.id) } : x);
 
@@ -2553,10 +2491,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           patch = { ...patch, history: normalizeImages(patch.history) };
         }
         if (patch.draftImages) patch = { ...patch, draftImages: Object.fromEntries(Object.entries(patch.draftImages).map(([id, list]) => [id, normalizeImages(list)])) };
-        const previousEndpoint = snapshot.activeEndpointId;
         snapshot = { ...snapshot, ...patch };
         emit();
-        if (snapshot.loaded && (!snapshot.balanceByEndpoint[snapshot.activeEndpointId] || previousEndpoint !== snapshot.activeEndpointId)) void fetchBalance(snapshot.activeEndpointId);
       }
 
       function setDeleteFile(value) {
@@ -2567,26 +2503,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       function toggleImageStarLocal(id, starred) {
         starredOverrides.set(id, Boolean(starred));
         update({ history: snapshot.history, draftImages: snapshot.draftImages });
-      }
-
-      async function fetchBalance(endpointId = snapshot.activeEndpointId, force = false) {
-        if (!endpointId) return null;
-        if (balanceRequests.has(endpointId)) {
-          if (force) balanceRefreshPending.add(endpointId);
-          return balanceRequests.get(endpointId);
-        }
-        if (!force && snapshot.balanceByEndpoint[endpointId]?.fetchedAt > Date.now() - 30000) return snapshot.balanceByEndpoint[endpointId];
-        // Register the promise before emitting loading, so automatic fetches cannot recurse.
-        const request = Promise.resolve().then(() => apiGet(`/balance?endpointId=${encodeURIComponent(endpointId)}`))
-          .then((data) => { update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...data, loading: false, fetchedAt: Date.now() } } }); return data; })
-          .catch((err) => { update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...snapshot.balanceByEndpoint[endpointId], ok: false, loading: false, message: String(err?.message || err), error: String(err?.message || err), fetchedAt: Date.now() } } }); return null; })
-          .finally(() => {
-            balanceRequests.delete(endpointId);
-            if (balanceRefreshPending.delete(endpointId)) void fetchBalance(endpointId, true);
-          });
-        balanceRequests.set(endpointId, request);
-        update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...snapshot.balanceByEndpoint[endpointId], loading: true } } });
-        return request;
       }
 
       function recordGeneration(res, id, fallback) {
@@ -2626,7 +2542,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           setTask({ status: 'done', abortController: null });
         } catch (err) {
           setTask({ status: abortController.signal.aborted ? 'cancelled' : 'error', abortController: null, error: abortController.signal.aborted ? '' : String(err?.message || err) });
-        } finally { void fetchBalance(endpointId, true); }
+        }
       }
 
       async function addReferenceToStudio(image, kind) {
@@ -2665,7 +2581,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         };
         saveConfigCache(snapshot);
         emit();
-        if (snapshot.loaded) void fetchBalance(nextEndpointId);
 
         pendingConfigPatch = {
           activeEndpointId: nextEndpointId,
@@ -2802,8 +2717,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           const first = syncedToolCalls.values().next().value;
           if (first !== undefined) syncedToolCalls.delete(first);
         }
-        if (draftId) void fetchDraft(draftId).then((result) => fetchBalance(result?.draft?.endpointId || snapshot.activeEndpointId, true));
-        else void fetchBalance(snapshot.activeEndpointId, true);
+        if (draftId) void fetchDraft(draftId);
         void refreshState(true);
       }
 
@@ -2831,7 +2745,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         removeImageLocal,
         toggleImageStarLocal,
         setDeleteFile,
-        fetchBalance,
         recordGeneration,
         generateInline,
         addReferenceToStudio,
@@ -3567,7 +3480,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       const [showCoordPopover, setShowCoordPopover] = useState(false);
       const coordBtnRef = useRef(null);
       const coordPopoverRef = useRef(null);
-      const [liveQuote, setLiveQuote] = useState(null);
       const [presetId, setPresetId] = useState(initialDraft.presetId || snap.activePresetId || 'none');
       const [applyStylePreset, setApplyStylePreset] = useState(
         typeof initialDraft.applyStylePreset === 'boolean' ? initialDraft.applyStylePreset : snap.applyStylePreset !== false
@@ -3874,7 +3786,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               }, controller.signal);
               const created = bus.recordGeneration(res, serverDraftId, { ...buildDraftPayload(), id: serverDraftId });
               const createdIds = new Set(created.map((x) => x.id));
-              void bus.fetchBalance(endpointId, true);
               if (epoch === draftEpochRef.current) {
                 setImages((prev) => [...created, ...prev.filter((x) => !createdIds.has(x.id))]);
                 setGenerationTasks((prev) => prev.filter((x) => x.id !== task.id));
@@ -3907,7 +3818,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           batchRunningRef.current = false;
           setGenerating(false);
           void bus.refreshState(true);
-          void bus.fetchBalance(endpointId, true);
         }
       };
 
@@ -3977,32 +3887,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         finally { setDeletingImage(false); }
       };
       const missingToken = Boolean(currentEndpoint && !currentEndpoint.tokenStatus?.configured);
-      const activePreciseRefCount = preciseRefs.filter((ref) => ref.enabled !== false).length;
-      const quoteIsMedium = isV5MediumModel(params.model) && !activePreciseRefCount;
-      const activeCharCount = characters.filter((ch) => ch.enabled !== false && ((ch.prompt || '').trim() || (!quoteIsMedium && (ch.uc || '').trim()))).length;
-      const img2imgEnabled = Boolean(img2img?.enabled);
-      const img2imgStrength = img2img?.strength;
-      useEffect(() => {
-        if (!endpointId || endpointId === 'official' || !snap.loaded || missingToken) { setLiveQuote(null); return; }
-        const controller = new AbortController();
-        let cancelled = false;
-        setLiveQuote({ loading: true });
-        const timer = setTimeout(async () => {
-          try {
-            const result = await apiPost('/quote', {
-              remoteQuote: true, endpointId, model: params.model, width: params.width, height: params.height,
-              steps: params.steps, scale: params.scale, sampler: params.sampler, noiseSchedule: params.noiseSchedule,
-              cfgRescale: params.cfgRescale, qualityToggle: params.qualityToggle, charCount: activeCharCount,
-              batchCount, preciseRefCount: activePreciseRefCount,
-              img2img: { enabled: img2imgEnabled, strength: img2imgStrength },
-            }, controller.signal);
-            if (!cancelled) setLiveQuote({ ...result.remoteQuote, loading: false });
-          } catch (err) {
-            if (!cancelled) setLiveQuote({ loading: false, ok: false, message: String(err?.message || err) });
-          }
-        }, 420);
-        return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
-      }, [endpointId, snap.loaded, missingToken, params.model, params.width, params.height, params.steps, params.scale, params.sampler, params.noiseSchedule, params.cfgRescale, params.qualityToggle, activeCharCount, batchCount, activePreciseRefCount, img2imgEnabled, img2imgStrength]);
 
       useEffect(() => {
         if (!params.useCoords || !characters.length) { setShowCoordPopover(false); return; }
@@ -4154,14 +4038,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         } catch (err) { if (epoch === draftEpochRef.current) setErrorMsg(String(err?.message || err)); }
         finally { setImportingPng(false); }
       };
-      const cost = estimateGenerationCost(params, snap.balanceByEndpoint[endpointId], preciseRefs, batchCount, img2img);
-      const balance = snap.balanceByEndpoint[endpointId];
-      const costTitle = [
-        `${t('cost.base')}: ${cost.base}`,
-        cost.pixels > 1048576 ? t('cost.size') : '', cost.steps > 28 ? t('cost.steps') : '',
-        cost.refCount ? `${t('cost.refs')}${cost.refCount}` : '', `${t('cost.batch')}${batchCount}`,
-        balance?.tier == null ? t('cost.unknownTier') : '',
-      ].filter(Boolean).join(' · ');
 
       // Controls Column
       const controlsContent = h('div', { className: 'nais-studio-controls' },
@@ -4182,10 +4058,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 title: t('card.endpointLabel'),
                 'aria-label': t('card.endpointLabel'),
                 onChange: (e) => changeEndpoint(e.target.value),
-              }, snap.endpoints.map((ep) => h('option', { key: ep.id, value: ep.id }, ep.name))),
-              h(BalancePill, { bus, endpointId, t })
+              }, snap.endpoints.map((ep) => h('option', { key: ep.id, value: ep.id }, ep.name)))
             )
-          : h(BalancePill, { bus, endpointId, t }),
+          : null,
 
         // Missing token warning banner
         missingToken
@@ -4605,9 +4480,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         errorMsg ? h('div', { className: 'nais-error', role: 'alert' }, errorMsg) : null,
         noticeMsg ? h('div', { className: 'nais-muted', role: 'status' }, noticeMsg) : null,
 
-        endpointId !== 'official' && liveQuote?.rejected && liveQuote.message
-          ? h('div', { className: 'nais-info-strip nais-badge-warn', role: 'status' }, liveQuote.message) : null,
-
         // Sticky Action Bar
         h('div', { className: 'nais-action-bar', 'data-sticky': mode === 'sidebar' ? 'true' : 'false' },
           h('div', { className: 'nais-row', style: { gap: '6px' } },
@@ -4617,14 +4489,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               disabled: generating || saving,
               onClick: () => void handleGenerate(),
             }, h(SparklesIcon, { size: 13 }), generating ? `${t('card.generating')} (${elapsedSec}s)…` : t('card.generate')),
-            endpointId !== 'official' && liveQuote?.loading
-              ? h('span', { className: 'nais-badge nais-muted', 'aria-live': 'polite' }, t('cost.loading'))
-              : endpointId !== 'official' && liveQuote?.ok && liveQuote.totalCost != null
-                ? h('span', { className: 'nais-badge nais-badge-warn', title: t('cost.quoteHint'), 'aria-live': 'polite' }, `${t('cost.estimate')} ${liveQuote.totalCost} ${t('balance.credits')}${batchCount > 1 && liveQuote.unitCost != null ? ` (${liveQuote.unitCost}/${t('card.imageUnit')})` : ''}`)
-                : endpointId !== 'official' && liveQuote?.rejected && liveQuote.message
-                  ? h('span', { className: 'nais-badge nais-badge-warn', title: liveQuote.message }, t('cost.rejected'))
-                  : endpointId === 'official' || balance?.anlas != null
-                    ? h('span', { className: `nais-badge ${cost.totalAnlas === 0 ? 'nais-badge-ok' : 'nais-badge-warn'}`, title: costTitle, 'aria-live': 'polite' }, cost.totalAnlas === 0 ? '0 Anlas' : `${t('cost.estimate')} ~${cost.totalAnlas} Anlas`) : null,
             h('div', { className: 'nais-row', style: { gap: '4px' } },
               h('select', {
                 className: 'nais-select nais-select-inline',
