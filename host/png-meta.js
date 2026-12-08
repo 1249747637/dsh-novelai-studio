@@ -5,6 +5,86 @@ const MAX_TEXT_BYTES = 8 * 1024 * 1024;
 const MAX_PIXEL_BYTES = 256 * 1024 * 1024;
 const NO_METADATA = '未在该 PNG 图片中检测到 NovelAI 提示词元数据（可能已被压缩或转换为非原图）';
 
+export function crc32(typeAndDataBuf) {
+  let crc = 0xffffffff;
+  for (const byte of typeAndDataBuf) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+export function buildPngChunk(type, dataBuf) {
+  const chunk = Buffer.alloc(dataBuf.length + 12);
+  chunk.writeUInt32BE(dataBuf.length, 0);
+  chunk.write(type, 4, 4, 'ascii');
+  dataBuf.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, chunk.length - 4)), chunk.length - 4);
+  return chunk;
+}
+
+function readRawPngChunks(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 33 || !buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    throw new Error('文件不是有效的 PNG 图片');
+  }
+  const chunks = [];
+  for (let offset = 8; offset < buffer.length;) {
+    if (offset + 12 > buffer.length) throw new Error('PNG 数据不完整');
+    const length = buffer.readUInt32BE(offset);
+    if (length > buffer.length - offset - 12) throw new Error('PNG 数据块长度无效');
+    const type = buffer.toString('ascii', offset + 4, offset + 8);
+    if ((!chunks.length && type !== 'IHDR') || (type === 'IHDR' && (chunks.length || length !== 13))) {
+      throw new Error('PNG IHDR 数据块无效');
+    }
+    const end = offset + length + 12;
+    chunks.push({ type, data: buffer.subarray(offset + 8, end - 4), start: offset, end });
+    offset = end;
+    if (type === 'IEND') {
+      if (length !== 0) throw new Error('PNG IEND 数据块无效');
+      return chunks;
+    }
+  }
+  throw new Error('PNG 数据不完整');
+}
+
+export function transplantPngMetadata(sourcePngBuf, targetPngBuf) {
+  const textTypes = new Set(['tEXt', 'zTXt', 'iTXt']);
+  let metadata;
+  try {
+    metadata = readRawPngChunks(sourcePngBuf).filter((chunk) => textTypes.has(chunk.type));
+  } catch {
+    return targetPngBuf;
+  }
+  if (!metadata.length) {
+    try {
+      const parsed = parseNovelAiPngMetadata(sourcePngBuf);
+      if (parsed.found && Object.keys(parsed.rawComment || {}).length) {
+        const entries = [['Software', 'NovelAI'], ['Comment', JSON.stringify(parsed.rawComment)]];
+        if (parsed.draft?.prompt) entries.push(['Description', parsed.draft.prompt]);
+        metadata = entries.map(([key, value]) => ({ type: 'tEXt', data: Buffer.from(`${key}\0${value}`, 'utf8') }));
+      }
+    } catch {}
+  }
+  if (!metadata.length) return targetPngBuf;
+
+  const targetChunks = readRawPngChunks(targetPngBuf);
+  const ihdrEnd = 8 + 4 + 4 + targetPngBuf.readUInt32BE(8) + 4;
+  const keyword = (data) => {
+    const end = data.indexOf(0);
+    return end < 1 ? null : data.toString('latin1', 0, end);
+  };
+  const keywords = new Set(metadata.map((chunk) => keyword(chunk.data)).filter((key) => key !== null));
+  const parts = [targetPngBuf.subarray(0, ihdrEnd), ...metadata.map((chunk) => buildPngChunk(chunk.type, chunk.data))];
+  for (const chunk of targetChunks.slice(1)) {
+    if (textTypes.has(chunk.type) && keywords.has(keyword(chunk.data))) continue;
+    parts.push(targetPngBuf.subarray(chunk.start, chunk.end));
+  }
+  parts.push(targetPngBuf.subarray(targetChunks.at(-1).end));
+  return Buffer.concat(parts);
+}
+
 function decodeText(data) {
   const utf8 = data.toString('utf8');
   return Buffer.from(utf8, 'utf8').equals(data) ? utf8 : data.toString('latin1');

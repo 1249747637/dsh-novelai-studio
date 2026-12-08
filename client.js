@@ -46,6 +46,20 @@ window.__ModuleLoader__.load({
     const DICTS = {
       zh: {
         'brand.title': 'NovelAI 绘图台',
+        'waifu2x.upscale': '超分 2x',
+        'waifu2x.preparing': '准备超分…',
+        'waifu2x.saving': '保存中…',
+        'waifu2x.title': 'Waifu2x 本地超分 (swin_unet_v3 / art · 2x)',
+        'waifu2x.subtitle': '按需启动 WebGPU 本地超分并无损保留 NovelAI 元数据；平时不驻留后台，超分完成后自动销毁工作线程释放全部显存与内存。',
+        'waifu2x.noise': '默认降噪',
+        'waifu2x.noise.-1': '(-) 无降噪',
+        'waifu2x.noise.0': '(0) 低降噪（推荐）',
+        'waifu2x.noise.1': '(1) 中降噪',
+        'waifu2x.noise.2': '(2) 高降噪',
+        'waifu2x.cache': '本地缓存',
+        'waifu2x.noCache': '尚未下载（首次超分时自动缓存）',
+        'waifu2x.clearCache': '清理缓存',
+        'waifu2x.checking': '正在检查缓存…',
         'brand.short': 'NAI 绘图台',
         'brand.desc': '修改提示词、切换画风与上游端点，直接生成 NovelAI 图片',
         'header.tooltip': '打开 NovelAI 绘图台',
@@ -295,6 +309,20 @@ window.__ModuleLoader__.load({
       },
       en: {
         'brand.title': 'NovelAI Studio',
+        'waifu2x.upscale': 'Upscale 2x',
+        'waifu2x.preparing': 'Preparing…',
+        'waifu2x.saving': 'Saving…',
+        'waifu2x.title': 'Waifu2x local upscaler (swin_unet_v3 / art · 2x)',
+        'waifu2x.subtitle': 'On-demand local WebGPU upscaling preserves NovelAI metadata losslessly. No idle worker; the worker is destroyed after upscaling to release GPU and system memory.',
+        'waifu2x.noise': 'Default denoise',
+        'waifu2x.noise.-1': '(-) No denoise',
+        'waifu2x.noise.0': '(0) Low (recommended)',
+        'waifu2x.noise.1': '(1) Medium',
+        'waifu2x.noise.2': '(2) High',
+        'waifu2x.cache': 'Local cache',
+        'waifu2x.noCache': 'Not downloaded (cached on first upscale)',
+        'waifu2x.clearCache': 'Clear cache',
+        'waifu2x.checking': 'Checking cache…',
         'brand.short': 'NAI Studio',
         'brand.desc': 'Edit prompts, switch style presets & upstream APIs, and generate NovelAI images',
         'header.tooltip': 'Open NovelAI Studio',
@@ -2327,6 +2355,168 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       } catch { return ''; }
     }
 
+    // Pure helpers are also embedded verbatim in the click-created worker for testing.
+    function calcWaifu2xSeamConfig(srcH, srcW, scale = 2, offset = 16, tileSize = 256, blendSize = 16) {
+      const yH = srcH * scale, yW = srcW * scale;
+      const inputOffset = Math.ceil(offset / scale);
+      const inputBlendSize = Math.ceil(blendSize / scale);
+      const inputTileStep = tileSize - (inputOffset * 2 + inputBlendSize);
+      if (!(srcH > 0 && srcW > 0 && scale > 0 && inputTileStep > 0)) throw new Error('Invalid Waifu2x dimensions');
+      const outputTileStep = inputTileStep * scale;
+      let hBlocks = 0, inputH = 0;
+      while (inputH < srcH + inputOffset * 2) { inputH = hBlocks * inputTileStep + tileSize; hBlocks++; }
+      let wBlocks = 0, inputW = 0;
+      while (inputW < srcW + inputOffset * 2) { inputW = wBlocks * inputTileStep + tileSize; wBlocks++; }
+      const pad = [inputOffset, inputW - (srcW + inputOffset), inputOffset, inputH - (srcH + inputOffset)];
+      return { yH, yW, inputOffset, inputBlendSize, inputTileStep, outputTileStep, hBlocks, wBlocks, yBufferH: inputH * scale, yBufferW: inputW * scale, pad };
+    }
+
+    function buildWaifu2xBlendFilter(scale = 2, offset = 16, tileSize = 256, blendSize = 16) {
+      const size = tileSize * scale - offset * 2;
+      const filter = new Float32Array(size * size);
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const dist = Math.min(r, c, size - 1 - r, size - 1 - c);
+          filter[r * size + c] = dist >= blendSize ? 1.0 : (dist + 1) / (blendSize + 1);
+        }
+      }
+      return { size, filter };
+    }
+
+    function waifu2xWorkerMain() {
+      let cancelled = false;
+      self.onmessage = async ({ data }) => {
+        if (data.type === 'cancel') { cancelled = true; return; }
+        if (data.type !== 'upscale') return;
+        cancelled = false;
+        let session = null, paddedInput = null, pixels = null, weights = null, rgba = null;
+        let failure = null;
+        const { srcW, srcH, baseHref, noiseLevel } = data;
+        try {
+          const ortDir = new URL('./api/novelai-studio/waifu2x/', baseHref).href;
+          if (!self.ort) importScripts(ortDir + 'ort.min.js');
+          const ort = self.ort;
+          ort.env.wasm.wasmPaths = ortDir;
+          ort.env.wasm.proxy = false;
+          ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, self.navigator?.hardwareConcurrency || 4) : 1;
+          const modelUrl = ortDir + 'model?noise=' + encodeURIComponent(noiseLevel);
+          try {
+            session = await ort.InferenceSession.create(modelUrl, { executionProviders: self.navigator?.gpu ? ['webgpu', 'wasm'] : ['wasm'], logSeverityLevel: 3 });
+          } catch (err) {
+            if (!self.navigator?.gpu) throw err;
+            session = await ort.InferenceSession.create(modelUrl, { executionProviders: ['wasm'], logSeverityLevel: 3 });
+          }
+          const cfg = calcWaifu2xSeamConfig(srcH, srcW);
+          const { size: outTile, filter } = buildWaifu2xBlendFilter();
+          const paddedH = srcH + cfg.pad[2] + cfg.pad[3], paddedW = srcW + cfg.pad[0] + cfg.pad[1];
+          const inputPlane = paddedH * paddedW, bufferPlane = cfg.yBufferH * cfg.yBufferW;
+          let source = new Uint8ClampedArray(data.rgbaBuffer);
+          paddedInput = new Float32Array(3 * inputPlane);
+          for (let py = 0; py < paddedH; py++) {
+            const sy = Math.min(srcH - 1, Math.max(0, py - cfg.pad[2]));
+            for (let px = 0; px < paddedW; px++) {
+              const sx = Math.min(srcW - 1, Math.max(0, px - cfg.pad[0]));
+              const si = (sy * srcW + sx) * 4, di = py * paddedW + px, alpha = source[si + 3] / 255;
+              for (let ch = 0; ch < 3; ch++) paddedInput[ch * inputPlane + di] = alpha * (source[si + ch] / 255) + (1 - alpha);
+            }
+          }
+          source = null;
+          data.rgbaBuffer = null;
+          pixels = new Float32Array(3 * bufferPlane);
+          weights = new Float32Array(bufferPlane);
+          const tilePlane = 256 * 256, outPlane = outTile * outTile;
+          const totalBlocks = cfg.hBlocks * cfg.wBlocks;
+          let done = 0;
+          for (let hi = 0; hi < cfg.hBlocks; hi++) {
+            for (let wi = 0; wi < cfg.wBlocks; wi++) {
+              if (cancelled) throw new Error('Cancelled');
+              const tileData = new Float32Array(3 * tilePlane);
+              for (let ch = 0; ch < 3; ch++) {
+                for (let row = 0; row < 256; row++) {
+                  const start = ch * inputPlane + (hi * cfg.inputTileStep + row) * paddedW + wi * cfg.inputTileStep;
+                  tileData.set(paddedInput.subarray(start, start + 256), ch * tilePlane + row * 256);
+                }
+              }
+              // color_stability: identical RGB tiles bypass neural inference.
+              let constant = true;
+              for (let i = 1; i < tilePlane && constant; i++) {
+                for (let ch = 0; ch < 3; ch++) {
+                  if (tileData[ch * tilePlane + i] !== tileData[ch * tilePlane]) { constant = false; break; }
+                }
+              }
+              let input = null, out = null;
+              try {
+                let tileY;
+                if (constant) {
+                  tileY = new Float32Array(3 * outPlane);
+                  for (let ch = 0; ch < 3; ch++) tileY.fill(tileData[ch * tilePlane], ch * outPlane, (ch + 1) * outPlane);
+                } else {
+                  input = new ort.Tensor('float32', tileData, [1, 3, 256, 256]);
+                  out = await session.run({ x: input });
+                  tileY = out.y.data;
+                  if (tileY.length !== 3 * outPlane) throw new Error('Unexpected Waifu2x output dimensions');
+                }
+                for (let r = 0; r < outTile; r++) {
+                  const bufferRow = (hi * cfg.outputTileStep + r) * cfg.yBufferW + wi * cfg.outputTileStep;
+                  for (let c = 0; c < outTile; c++) {
+                    const ti = r * outTile + c, bi = bufferRow + c;
+                    const oldW = weights[bi], nextW = oldW + filter[ti], ratio = oldW / nextW, nr = 1 - ratio;
+                    weights[bi] = nextW;
+                    for (let ch = 0; ch < 3; ch++) pixels[ch * bufferPlane + bi] = pixels[ch * bufferPlane + bi] * ratio + tileY[ch * outPlane + ti] * nr;
+                  }
+                }
+              } finally {
+                input?.dispose?.();
+                if (out) for (const tensor of Object.values(out)) tensor.dispose?.();
+              }
+              self.postMessage({ type: 'progress', done: ++done, total: totalBlocks });
+            }
+          }
+          rgba = new Uint8ClampedArray(cfg.yW * cfg.yH * 4);
+          // The model already removes the 16 output-pixel context on each edge.
+          // Crop from the origin, not inputOffset * scale (which would shift seams).
+          for (let y = 0; y < cfg.yH; y++) {
+            for (let x = 0; x < cfg.yW; x++) {
+              const bi = y * cfg.yBufferW + x, di = (y * cfg.yW + x) * 4;
+              for (let ch = 0; ch < 3; ch++) rgba[di + ch] = Math.min(255, Math.max(0, Math.floor(pixels[ch * bufferPlane + bi] * 255 + 0.49999)));
+              rgba[di + 3] = 255;
+            }
+          }
+        } catch (err) {
+          failure = String(err?.message || err);
+        } finally {
+          pixels = weights = paddedInput = null;
+          try { if (session) await session.release(); }
+          catch (err) { failure = failure || String(err?.message || err); }
+          session = null;
+        }
+        if (failure) self.postMessage({ type: 'error', error: failure });
+        else self.postMessage({ type: 'done', width: srcW * 2, height: srcH * 2, rgbaBuffer: rgba.buffer }, [rgba.buffer]);
+      };
+    }
+
+    function buildWaifu2xWorkerScript() {
+      return `${calcWaifu2xSeamConfig.toString()}\n${buildWaifu2xBlendFilter.toString()}\n(${waifu2xWorkerMain.toString()})();`;
+    }
+
+    function UpscaleButton({ bus, item, t, compact = false, onUpscaled = null, onError = null }) {
+      const snap = useStudioBus(bus);
+      if (!item?.id || item.isCover) return null;
+      const task = snap.upscaleTasks[item.id];
+      const active = task && ['preparing', 'running', 'saving'].includes(task.status);
+      if (!active && item.upscaleFactor >= 2) return h('span', { className: 'nais-badge nais-badge-accent' }, '2x HD');
+      return h('button', { type: 'button', className: 'nais-btn nais-btn-sm', title: active ? t('card.cancel') : task?.error || t('waifu2x.upscale'),
+        'aria-live': 'polite', onClick: (e) => {
+          e.stopPropagation();
+          if (active) { bus.cancelUpscale(item.id); return; }
+          void bus.upscaleImage(item).then((res) => onUpscaled?.(res)).catch((err) => {
+            if (err?.name !== 'AbortError') onError?.(String(err?.message || err));
+          });
+        },
+      }, active ? h('span', { className: 'nais-spinner', style: { width: '12px', height: '12px', borderWidth: '2px' } }) : null,
+        active ? task.status === 'preparing' ? t('waifu2x.preparing') : task.status === 'saving' ? t('waifu2x.saving') : `2x ${Math.round(task.done / Math.max(1, task.total) * 100)}%` : compact ? '2x' : t('waifu2x.upscale'));
+    }
+
     function StarButton({ bus, item, t, onError, overlay = false }) {
       const snap = useStudioBus(bus);
       const [busy, setBusy] = useState(false);
@@ -2449,6 +2639,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         drafts: {},
         draftImages: {},
         inlineTasks: {},
+        upscaleTasks: {},
+        waifu2xNoise: [-1, 0, 1, 2].includes(cachedConfig?.waifu2xNoise) ? cachedConfig.waifu2xNoise : 0,
         deleteFile: (() => { try { return window.localStorage.getItem('dsh.novelai-studio.v1.deleteFile') === 'true'; } catch { return false; } })(),
         sidebarDraft: cachedSidebar && typeof cachedSidebar === 'object' ? cachedSidebar : null,
         sidebarSyncRev: 0,
@@ -2480,6 +2672,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           activePresetId: st.activePresetId,
           applyStylePreset: st.applyStylePreset,
           showStylePrompt: Boolean(st.showStylePrompt),
+          waifu2xNoise: st.waifu2xNoise,
           maxConcurrency: normalizeMaxConcurrency(st.maxConcurrency),
           defaults: { ...st.defaults, seed: 0 },
         });
@@ -2500,6 +2693,182 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         if (patch.draftImages) patch = { ...patch, draftImages: Object.fromEntries(Object.entries(patch.draftImages).map(([id, list]) => [id, normalizeImages(list)])) };
         snapshot = { ...snapshot, ...patch };
         emit();
+      }
+
+      // All heavyweight resources are created only by an explicit upscale request.
+      let upscaleWorker = null, upscaleWorkerUrl = null, upscaleActive = null;
+      let upscaleDraining = false, disposed = false;
+      const upscaleQueue = [], upscaleJobs = new Map();
+      let noiseSave = Promise.resolve(), noisePending = 0;
+
+      function setWaifu2xNoise(value) {
+        const noise = Number(value);
+        if (![-1, 0, 1, 2].includes(noise)) return Promise.reject(new Error('Invalid denoise level'));
+        configMutationSeq++;
+        update({ waifu2xNoise: noise });
+        saveConfigCache(snapshot);
+        // Serialize rapid changes so an older response cannot overwrite the latest choice.
+        noisePending++;
+        const save = noiseSave.catch(() => {}).then(() => apiPost('/settings/update', { waifu2xNoise: noise })).finally(() => { noisePending--; });
+        noiseSave = save;
+        return save;
+      }
+
+      function destroyUpscaleWorker() {
+        if (upscaleWorker) {
+          upscaleWorker.onmessage = upscaleWorker.onerror = upscaleWorker.onmessageerror = null;
+          upscaleWorker.terminate();
+          upscaleWorker = null;
+        }
+        if (upscaleWorkerUrl) { URL.revokeObjectURL(upscaleWorkerUrl); upscaleWorkerUrl = null; }
+      }
+
+      function setUpscaleTask(id, patch) {
+        const tasks = { ...snapshot.upscaleTasks };
+        if (patch) tasks[id] = { ...tasks[id], ...patch };
+        else delete tasks[id];
+        update({ upscaleTasks: tasks });
+      }
+
+      function runUpscaleWorker(job, imageData, srcW, srcH) {
+        return new Promise((resolve, reject) => {
+          const signal = job.controller.signal;
+          const cleanup = () => {
+            signal.removeEventListener('abort', abort);
+            if (upscaleWorker) upscaleWorker.onmessage = upscaleWorker.onerror = upscaleWorker.onmessageerror = null;
+          };
+          const fail = (err) => { cleanup(); destroyUpscaleWorker(); reject(err); };
+          const abort = () => fail(new DOMException('Cancelled', 'AbortError'));
+          if (signal.aborted) { abort(); return; }
+          try {
+            if (!upscaleWorker) {
+              upscaleWorkerUrl = URL.createObjectURL(new Blob([buildWaifu2xWorkerScript()], { type: 'text/javascript' }));
+              upscaleWorker = new Worker(upscaleWorkerUrl);
+            }
+            signal.addEventListener('abort', abort, { once: true });
+            upscaleWorker.onerror = (e) => { e.preventDefault(); fail(new Error(e.message || 'Waifu2x worker failed')); };
+            upscaleWorker.onmessageerror = () => fail(new Error('Unable to receive Waifu2x pixels'));
+            upscaleWorker.onmessage = ({ data }) => {
+              if (data.type === 'progress') setUpscaleTask(job.item.id, { status: 'running', done: data.done, total: data.total });
+              else if (data.type === 'error') fail(new Error(data.error));
+              else if (data.type === 'done') {
+                // Worker posts done only AFTER awaiting session.release() in its finally.
+                cleanup();
+                if (!upscaleQueue.length) destroyUpscaleWorker();
+                resolve(data);
+              }
+            };
+            upscaleWorker.postMessage({ type: 'upscale', baseHref: document.baseURI, srcW, srcH, noiseLevel: job.noiseLevel, rgbaBuffer: imageData.data.buffer }, [imageData.data.buffer]);
+          } catch (err) { fail(err); }
+        });
+      }
+
+      async function processUpscale(job) {
+        const { item, controller, noiseLevel } = job, signal = controller.signal;
+        const startedAt = Date.now();
+        let canvas = null, decoded = null, imageData = null, result = null, dataUrl = null;
+        try {
+          signal.throwIfAborted();
+          decoded = await loadImageElement(item.url, signal);
+          signal.throwIfAborted();
+          const srcW = decoded.naturalWidth, srcH = decoded.naturalHeight;
+          canvas = document.createElement('canvas'); canvas.width = srcW; canvas.height = srcH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas is unavailable');
+          ctx.drawImage(decoded, 0, 0);
+          imageData = ctx.getImageData(0, 0, srcW, srcH);
+          canvas.width = canvas.height = 0; canvas = null; decoded.src = ''; decoded = null;
+          setUpscaleTask(item.id, { status: 'running' });
+          result = await runUpscaleWorker(job, imageData, srcW, srcH);
+          imageData = null;
+          signal.throwIfAborted();
+          setUpscaleTask(item.id, { status: 'saving' });
+          canvas = document.createElement('canvas'); canvas.width = result.width; canvas.height = result.height;
+          const outputCtx = canvas.getContext('2d');
+          if (!outputCtx) throw new Error('Canvas is unavailable');
+          outputCtx.putImageData(new ImageData(new Uint8ClampedArray(result.rgbaBuffer), result.width, result.height), 0, 0);
+          dataUrl = canvas.toDataURL('image/png');
+          canvas.width = canvas.height = 0; canvas = null;
+          const width = result.width, height = result.height;
+          result = null;
+          const res = await apiPost('/waifu2x/save', { sourceImageId: item.id, dataUrl, noiseLevel, width, height, durationMs: Date.now() - startedAt }, signal);
+          const record = res.image;
+          if (!record?.id) throw new Error('Waifu2x save returned no image');
+          const draftId = item.draftId || record.draftId || res.draft?.id;
+          const draftImages = { ...snapshot.draftImages };
+          const drafts = { ...snapshot.drafts };
+          // Include inline fallback aliases as well as the canonical draft ID.
+          const keys = new Set([draftId, ...Object.keys(draftImages).filter((key) => draftImages[key].some((img) => img.id === item.id))]);
+          for (const key of keys) {
+            if (!key) continue;
+            const merged = new Map([...(res.draftImages || []), ...(draftImages[key] || [])].map((img) => [img.id, img]));
+            merged.delete(record.id);
+            draftImages[key] = [record, ...merged.values()];
+            if (res.draft) drafts[key] = res.draft;
+          }
+          update({ history: [record, ...snapshot.history.filter((img) => img.id !== record.id)], draftImages, drafts });
+          return record;
+        } finally {
+          if (canvas) canvas.width = canvas.height = 0;
+          if (decoded) decoded.src = '';
+          decoded = canvas = imageData = result = dataUrl = null;
+        }
+      }
+
+      async function drainUpscales() {
+        if (upscaleDraining) return;
+        upscaleDraining = true;
+        try {
+          while (upscaleQueue.length && !disposed) {
+            const job = upscaleQueue.shift();
+            upscaleActive = job;
+            try {
+              const record = await processUpscale(job);
+              upscaleJobs.delete(job.item.id);
+              setUpscaleTask(job.item.id, null);
+              job.resolve(record);
+            } catch (err) {
+              destroyUpscaleWorker();
+              upscaleJobs.delete(job.item.id);
+              setUpscaleTask(job.item.id, job.controller.signal.aborted ? null : { status: 'error', error: String(err?.message || err) });
+              job.reject(err);
+            } finally {
+              upscaleActive = null;
+              if (!upscaleQueue.length) destroyUpscaleWorker();
+            }
+          }
+        } finally {
+          destroyUpscaleWorker();
+          upscaleDraining = false;
+        }
+      }
+
+      function upscaleImage(item) {
+        if (disposed || !item?.id || item.isCover || item.upscaleFactor >= 2) return Promise.reject(new Error('Image cannot be upscaled'));
+        const existing = upscaleJobs.get(item.id);
+        if (existing) return existing.promise;
+        const job = { item: { ...item }, noiseLevel: snapshot.waifu2xNoise, controller: new AbortController() };
+        job.promise = new Promise((resolve, reject) => { job.resolve = resolve; job.reject = reject; });
+        upscaleJobs.set(item.id, job);
+        upscaleQueue.push(job);
+        setUpscaleTask(item.id, { status: 'preparing', done: 0, total: 0, error: '' });
+        void drainUpscales();
+        return job.promise;
+      }
+
+      function cancelUpscale(imageId) {
+        const job = upscaleJobs.get(imageId);
+        if (!job) return;
+        job.controller.abort();
+        if (upscaleActive === job) destroyUpscaleWorker();
+        else {
+          const index = upscaleQueue.indexOf(job);
+          if (index >= 0) upscaleQueue.splice(index, 1);
+          upscaleJobs.delete(imageId);
+          job.reject(new DOMException('Cancelled', 'AbortError'));
+        }
+        setUpscaleTask(imageId, null);
+        if (!upscaleQueue.length && (!upscaleActive || snapshot.upscaleTasks[upscaleActive.item.id]?.status === 'saving')) destroyUpscaleWorker();
       }
 
       function setDeleteFile(value) {
@@ -2635,6 +3004,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 ? snapshot.applyStylePreset
                 : (typeof data.applyStylePreset === 'boolean' ? data.applyStylePreset : snapshot.applyStylePreset),
               maxConcurrency: hasNewerLocalConfig ? snapshot.maxConcurrency : normalizeMaxConcurrency(data.maxConcurrency),
+              waifu2xNoise: hasNewerLocalConfig || noisePending > 0 ? snapshot.waifu2xNoise : [-1, 0, 1, 2].includes(data.waifu2xNoise) ? data.waifu2xNoise : 0,
               outputDir: data.outputDir || '',
               outputDirs: data.outputDirs || [],
               defaultOutputDir: data.defaultOutputDir || '',
@@ -2687,6 +3057,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
       function removeImageLocal(imageId) {
         if (!imageId) return;
+        cancelUpscale(imageId);
         deletedImageIds.add(imageId);
         const nextHistory = (snapshot.history || []).filter((item) => item.id !== imageId);
         const nextDraftImages = {};
@@ -2734,6 +3105,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       }
 
       function dispose() {
+        disposed = true;
+        for (const id of [...upscaleJobs.keys()]) cancelUpscale(id);
+        destroyUpscaleWorker();
         Object.values(snapshot.inlineTasks).forEach((task) => task.abortController?.abort());
         if (persistTimer) {
           clearTimeout(persistTimer);
@@ -2751,6 +3125,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         setDraftLocal,
         removeImageLocal,
         toggleImageStarLocal,
+        upscaleImage,
+        cancelUpscale,
+        setWaifu2xNoise,
         setDeleteFile,
         recordGeneration,
         generateInline,
@@ -2833,6 +3210,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
       const [viewItems, setViewItems] = useState([]);
       const [curIndex, setCurIndex] = useState(0);
+      const upscaleViewRef = useRef(null);
+      upscaleViewRef.current = { image, viewItems };
       const [zoom, setZoom] = useState(1);
       const [offset, setOffset] = useState({ x: 0, y: 0 });
       const [dragging, setDragging] = useState(false);
@@ -3303,6 +3682,15 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
             className: 'nais-btn nais-btn-sm',
             style: { textDecoration: 'none' },
           }, h(DownloadIcon, { size: 12 }), t('card.download')),
+          bus ? h(UpscaleButton, { bus, item: current, t, onError: setDeleteErr, onUpscaled: (newImg) => {
+            const latest = upscaleViewRef.current;
+            if (latest.image !== image) return;
+            const sourceIndex = latest.viewItems.findIndex((img) => img.id === current.id);
+            if (sourceIndex < 0) return;
+            const next = latest.viewItems.filter((img) => img.id !== newImg.id);
+            next.splice(sourceIndex + 1, 0, newImg);
+            setViewItems(next); setCurIndex(sourceIndex + 1); resetView();
+          } }) : null,
           bus && canDelete ? h(StarButton, { bus, item: current, t, onError: setDeleteErr }) : null,
           canDelete
             ? h('button', {
@@ -3915,6 +4303,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
       // Preview Canvas Section (shown on right column in wide sidebar, below controls otherwise)
       const renderCanvas = () => {
+        const previewEpoch = draftEpochRef.current;
         if (mode === 'inline' && !activeImage && !activeTask && previewQueue.length === 0) return null;
         return h('div', { className: 'nais-canvas-card' },
           h('div', { className: 'nais-preview-stage' },
@@ -3971,6 +4360,11 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                   ),
                   h('div', { className: 'nais-row', style: { gap: '5px' } },
                     h(StarButton, { bus, item: activeImage, t, onError: setErrorMsg }),
+                    h(UpscaleButton, { bus, item: activeImage, t, onError: setErrorMsg, onUpscaled: (newImg) => {
+                      if (previewEpoch !== draftEpochRef.current) return;
+                      setImages((prev) => [newImg, ...prev.filter((img) => img.id !== newImg.id)]);
+                      setSelectedPreviewId(newImg.id);
+                    } }),
                     h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void bus.addReferenceToStudio(activeImage, 'img2img').catch((err) => setErrorMsg(String(err?.message || err))) }, t('refs.asImg2img')),
                     h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void bus.addReferenceToStudio(activeImage, 'precise').catch((err) => setErrorMsg(String(err?.message || err))) }, t('refs.asPrecise')),
                     (currentPreset && currentPreset.id !== 'none') || (activeImage.presetId && activeImage.presetId !== 'none')
@@ -4853,7 +5247,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
     }
 
     // Compact action card below the assistant's closing reply (always visible, outside collapsed thinking block)
-    function createTurnTail(bus, openSidebar, openFullStudio) {
+    function createTurnTail(bus, openSidebar, openFullStudio, UpscaleAction = null) {
       return function NovelAiTurnTail(props) {
         const { turn, t } = props;
         const turnData = turn?.data?.get?.(NOVELAI_TURN_DATA_KEY);
@@ -4900,6 +5294,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               }, running ? h('span', { className: 'nais-spinner', style: { width: '12px', height: '12px', borderWidth: '2px' } }) : h(SparklesIcon, { size: 12 }),
                 running ? `${t('card.generating')} · ${elapsed}s` : t(serverImages.length ? 'card.regenerate' : 'card.generate')),
               running ? h('button', { type: 'button', className: 'nais-btn nais-btn-danger nais-btn-sm', onClick: () => task.abortController?.abort() }, t('card.cancel')) : null,
+              latestImg && UpscaleAction ? h(UpscaleAction, { bus, item: latestImg, t,
+                onUpscaled: (newImg) => setSelectedImages((prev) => ({ ...prev, [key]: newImg.id })),
+                onError: (error) => bus.update({ inlineTasks: { ...bus.getSnapshot().inlineTasks, [key]: { ...bus.getSnapshot().inlineTasks[key], error } } }),
+              }) : null,
               h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => openSidebar(effectiveDraft, 'studio', serverImages) }, h(SidebarOpenIcon, { size: 12 }), t('card.openSidebar')),
               h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => openFullStudio(effectiveDraft, 'studio', serverImages) }, h(StudioIcon, { size: 12 }), t('card.openFullStudio'))
             );
@@ -5647,6 +6045,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         h('div', { className: 'nais-gallery-grid' },
           filtered.slice(0, visibleCount).map((item, idx) => h('div', { key: item.id, className: 'nais-gallery-card' },
             h('div', { className: 'nais-gallery-preview' },
+            item.upscaleFactor >= 2 ? h('span', { className: 'nais-badge nais-badge-accent', style: { position: 'absolute', top: '6px', left: '6px', zIndex: 2, pointerEvents: 'none' } }, '2x') : null,
             h(StarButton, { bus, item, t, overlay: true, onError: setError }),
             h('button', {
               type: 'button',
@@ -5667,6 +6066,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 `${item.endpointName || ''}${item.presetName ? ` · ${item.presetName}` : ''}`
               ),
               h('div', { className: 'nais-row', style: { gap: '4px', paddingTop: '2px' } },
+                h(UpscaleButton, { bus, item, t, compact: true, onError: setError }),
                 h('button', {
                   type: 'button',
                   className: 'nais-btn nais-btn-sm',
@@ -5705,6 +6105,20 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       const [testResult, setTestResult] = useState(null);
       const [status, setStatus] = useState('');
       const [error, setError] = useState('');
+
+      const [waifuCache, setWaifuCache] = useState(null);
+      const [clearingWaifuCache, setClearingWaifuCache] = useState(false);
+      useEffect(() => {
+        const controller = new AbortController();
+        // Status is metadata only: never fetch the runtime/model or create a worker here.
+        void fetch(`${API_BASE}/waifu2x/status`, { signal: controller.signal }).then(async (res) => {
+          const data = await res.json();
+          if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+          if (!controller.signal.aborted) setWaifuCache(data);
+        }).catch((err) => { if (!controller.signal.aborted) { setWaifuCache({ totalBytes: 0 }); setError(String(err?.message || err)); } });
+        return () => controller.abort();
+      }, []);
+      const waifuBusy = Object.values(snap.upscaleTasks).some((task) => ['preparing', 'running', 'saving'].includes(task.status));
 
       const [outputDir, setOutputDir] = useState(snap.outputDir || '');
       const [maxConcurrency, setMaxConcurrency] = useState(snap.maxConcurrency ?? 5);
@@ -6053,6 +6467,23 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           h('div', { className: 'nais-row' },
             h('button', { type: 'button', className: 'nais-btn nais-btn-primary nais-btn-sm', onClick: () => void handleSaveGeneral() }, t('settings.saveGeneral'))
           )
+        ),
+        h('div', { className: 'nais-item-card' },
+          h('strong', { style: { fontSize: '13px' } }, t('waifu2x.title')),
+          h('div', { className: 'nais-muted' }, t('waifu2x.subtitle')),
+          h('div', { className: 'nais-row', style: { gap: '8px' } },
+            h('label', { className: 'nais-row' }, t('waifu2x.noise'),
+              h('select', { className: 'nais-select nais-select-inline', value: snap.waifu2xNoise,
+                onChange: (e) => void bus.setWaifu2xNoise(Number(e.target.value)).catch((err) => setError(String(err?.message || err))),
+              }, [-1, 0, 1, 2].map((noise) => h('option', { key: noise, value: noise }, t(`waifu2x.noise.${noise}`))))),
+            h('span', { className: 'nais-badge' }, waifuCache === null ? t('waifu2x.checking') : waifuCache.totalBytes > 0 ? `${t('waifu2x.cache')}: ${(waifuCache.totalBytes / (1024 * 1024)).toFixed(1)} MB` : t('waifu2x.noCache')),
+            h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: clearingWaifuCache || waifuBusy, onClick: async () => {
+              setClearingWaifuCache(true); setError('');
+              try { await apiPost('/waifu2x/clear-cache', {}); setWaifuCache(await apiGet('/waifu2x/status')); }
+              catch (err) { setError(String(err?.message || err)); }
+              finally { setClearingWaifuCache(false); }
+            } }, t('waifu2x.clearCache'))
+          )
         )
       );
     }
@@ -6323,7 +6754,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         // 1b. Clean action card below the assistant's closing reply (outside collapsed thinking block)
         ctx.inject(['uiConversation'], (scope) => {
           scope.uiConversation.events.register(novelAiTurnDefinition);
-          const TurnTail = createTurnTail(bus, openSidebar, openFullStudio);
+          const TurnTail = createTurnTail(bus, openSidebar, openFullStudio, UpscaleButton);
           const InlineCard = createInlineCard(bus, TurnTail);
           scope.effect(() => scope.slots.inject('conversation.chat.markdown.fence', () => scope.slots.register(
             { name: 'conversation.chat.markdown.fence', id: `${PLUGIN_ID}/inline-card`, key: 'novelai', locale: NS },

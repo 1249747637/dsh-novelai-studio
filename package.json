@@ -1,8 +1,8 @@
 {
   "name": "@local/novelai-studio",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "private": true,
-  "description": "In-conversation and right-sidebar NovelAI image generation studio with inline preview & 1-click generation, prompt syntax highlighting, floating 2D character coords, PNG metadata import, Img2Img & Character Reference, searchable favorites gallery, and switchable API endpoints.",
+  "description": "In-conversation and right-sidebar NovelAI image generation studio with inline preview & 1-click generation, on-demand WebGPU Waifu2x (swin_unet_v3) 2x upscaling, prompt syntax highlighting, floating 2D character coords, PNG metadata import, Img2Img & Character Reference, and switchable API endpoints.",
   "repository": {
     "type": "git",
     "url": "https://github.com/1249747637/dsh-novelai-studio.git"

@@ -8,6 +8,7 @@ import {
   normalizeCharacters,
   normalizeEndpoint,
   normalizeMaxConcurrency,
+  normalizeWaifu2xNoise,
   normalizeImg2ImgMeta,
   normalizePreciseRefsMeta,
   normalizeParams,
@@ -20,7 +21,8 @@ import {
   generateImageWithEndpoint,
   testEndpointConnection,
 } from './host/novelai.js';
-import { parseNovelAiPngMetadata } from './host/png-meta.js';
+import { parseNovelAiPngMetadata, transplantPngMetadata } from './host/png-meta.js';
+import { createWaifu2xCache, ORT_ASSETS } from './host/waifu2x.js';
 import { detectImageType } from './host/zip.js';
 import { createGenerationGate } from './host/generation-gate.js';
 
@@ -120,6 +122,9 @@ function createStudioService(ctx) {
   const store = new StudioStore();
   const generationGate = createGenerationGate(() => store.state?.maxConcurrency ?? 5);
   const dataDir = resolveDataDir();
+  const waifu2x = typeof createWaifu2xCache === 'function'
+    ? createWaifu2xCache({ cacheDir: join(dataDir, 'waifu2x-cache') })
+    : null;
   const coversDir = join(dataDir, 'preset-covers');
   const refsDir = join(dataDir, 'ref-assets');
   let refWriteChain = Promise.resolve();
@@ -285,6 +290,7 @@ function createStudioService(ctx) {
       outputDir: state.outputDir,
       outputDirs: collectOutputDirs(state, dataDir),
       maxConcurrency: state.maxConcurrency,
+      waifu2xNoise: state.waifu2xNoise ?? 0,
       defaultOutputDir: join(dataDir, 'outputs'),
       defaults: state.defaults,
       endpoints,
@@ -524,6 +530,9 @@ function createStudioService(ctx) {
     if (input?.maxConcurrency !== undefined) {
       state.maxConcurrency = normalizeMaxConcurrency(input.maxConcurrency);
     }
+    if (input?.waifu2xNoise !== undefined) {
+      state.waifu2xNoise = normalizeWaifu2xNoise(input.waifu2xNoise);
+    }
     if (input?.defaults && typeof input.defaults === 'object') {
       state.defaults = { ...normalizeParams(input.defaults, state.defaults), seed: 0 };
     }
@@ -709,6 +718,61 @@ function createStudioService(ctx) {
     };
   }
 
+  async function saveUpscaledImage({ sourceImageId, dataUrl, noiseLevel = 0, width, height, durationMs = 0 }) {
+    const state = await store.ensureLoaded();
+    const rawPngBuf = decodeImageDataUrl(dataUrl, 64 * 1024 * 1024);
+    if (detectImageType(rawPngBuf)?.ext !== 'png') throw new Error('超分辨率图片必须为 PNG 格式');
+    const sourceRecord = state.history.find((item) => item.id === sourceImageId);
+    if (!sourceRecord) throw new Error('未找到原图记录');
+    const sourceBuf = sourceRecord.filePath ? await readFile(sourceRecord.filePath).catch(() => null) : null;
+    const finalBuf = sourceBuf ? transplantPngMetadata(sourceBuf, rawPngBuf) : rawPngBuf;
+    const targetDir = sourceRecord.filePath
+      ? dirname(resolve(sourceRecord.filePath))
+      : (state.outputDir || join(dataDir, 'outputs'));
+    await mkdir(targetDir, { recursive: true });
+    const id = `img-${Date.now()}-${randomUUID().slice(0, 6)}`;
+    const baseName = (sourceRecord.fileName || sourceRecord.id).split(/[\\/]/).pop().replace(/\.(png|jpe?g|webp)$/i, '');
+    const fileName = `${baseName}_2x_${id.slice(-6)}.png`;
+    const filePath = join(targetDir, fileName);
+    await writeFile(filePath, finalBuf, { flag: 'wx' });
+    const record = {
+      id,
+      draftId: sourceRecord.draftId,
+      sessionId: sourceRecord.sessionId,
+      endpointId: sourceRecord.endpointId,
+      endpointName: sourceRecord.endpointName,
+      presetId: sourceRecord.presetId,
+      presetName: sourceRecord.presetName,
+      applyStylePreset: sourceRecord.applyStylePreset,
+      prompt: sourceRecord.prompt,
+      negativePrompt: sourceRecord.negativePrompt,
+      finalPrompt: sourceRecord.finalPrompt,
+      finalNegative: sourceRecord.finalNegative,
+      characters: sourceRecord.characters,
+      seed: sourceRecord.seed,
+      title: sourceRecord.title ? (sourceRecord.title.endsWith('(2x)') ? sourceRecord.title : `${sourceRecord.title} (2x)`) : '',
+      params: {
+        ...(sourceRecord.params || state.defaults),
+        width: Number(width) || (sourceRecord.params?.width || 832) * 2,
+        height: Number(height) || (sourceRecord.params?.height || 1216) * 2,
+      },
+      filePath,
+      fileName,
+      mediaType: 'image/png',
+      bytes: finalBuf.length,
+      url: `.${API_BASE}/image?id=${encodeURIComponent(id)}`,
+      createdAt: Date.now(),
+      upscaledFrom: sourceRecord.id,
+      upscaleFactor: 2,
+      upscaleNoise: normalizeWaifu2xNoise(noiseLevel),
+      durationMs: Math.max(0, Math.round(Number(durationMs) || 0)),
+      starred: false,
+    };
+    await store.recordImage(record, sourceRecord.draftId);
+    const latestDraftInfo = sourceRecord.draftId ? await getDraft(sourceRecord.draftId) : null;
+    return { ok: true, image: record, draft: latestDraftInfo?.draft ?? null, draftImages: latestDraftInfo?.images ?? [record] };
+  }
+
   async function readImageById(id) {
     const state = await store.ensureLoaded();
     const record = state.history.find((item) => item.id === id);
@@ -718,6 +782,8 @@ function createStudioService(ctx) {
   }
 
   return {
+    waifu2x,
+    saveUpscaledImage,
     getPublicState,
     getDraft,
     saveDraft,
@@ -766,6 +832,28 @@ export function apply(ctx) {
     };
 
     reg('/state', ['GET'], async () => jsonResponse(await service.getPublicState()));
+
+    const waifu2x = service.waifu2x;
+    for (const file of Object.keys(ORT_ASSETS)) {
+      reg('/waifu2x/' + file, ['GET'], async (request) => {
+        const asset = await waifu2x.getOrtAsset(file, request.signal);
+        return new Response(asset.data, {
+          status: 200,
+          headers: { 'content-type': asset.contentType, 'cache-control': 'private, max-age=31536000, immutable' },
+        });
+      });
+    }
+    reg('/waifu2x/model', ['GET'], async (request) => {
+      const noise = new URL(request.url, 'http://localhost').searchParams.get('noise') ?? '0';
+      const model = await waifu2x.getModel(noise, request.signal);
+      return new Response(model.data, {
+        status: 200,
+        headers: { 'content-type': model.contentType, 'cache-control': 'private, max-age=31536000, immutable' },
+      });
+    });
+    reg('/waifu2x/status', ['GET'], async () => jsonResponse({ ok: true, ...(await waifu2x.getStatus()) }));
+    reg('/waifu2x/clear-cache', ['POST'], async () => jsonResponse(await waifu2x.clearCache()));
+    reg('/waifu2x/save', ['POST'], async (request) => jsonResponse(await service.saveUpscaledImage(await readJsonBody(request))));
 
     reg('/refs/save', ['POST'], async (request) => jsonResponse(await service.saveReference(await readJsonBody(request))));
 

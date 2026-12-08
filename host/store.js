@@ -141,6 +141,7 @@ function createInitialState() {
     applyStylePreset: true,
     outputDir: '',
     maxConcurrency: 5,
+    waifu2xNoise: 0,
     defaults: { ...DEFAULT_PARAMS },
     endpoints: [{ ...OFFICIAL_ENDPOINT }],
     presets: BUILTIN_PRESETS.map((p) => ({ ...p, paramOverrides: { ...p.paramOverrides } })),
@@ -153,6 +154,10 @@ function sanitizeNumber(value, fallback, min, max) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+export function normalizeWaifu2xNoise(value) {
+  return [-1, 0, 1, 2, 3].includes(Number(value)) ? Number(value) : 0;
 }
 
 export function normalizeMaxConcurrency(value) {
@@ -347,6 +352,7 @@ export class StudioStore {
         const next = createInitialState();
         next.outputDir = typeof parsed.outputDir === 'string' ? parsed.outputDir : '';
         next.maxConcurrency = normalizeMaxConcurrency(parsed.maxConcurrency);
+        next.waifu2xNoise = normalizeWaifu2xNoise(parsed.waifu2xNoise);
         next.defaults = normalizeParams(parsed.defaults, DEFAULT_PARAMS);
 
         if (Array.isArray(parsed.endpoints) && parsed.endpoints.length > 0) {
@@ -404,6 +410,9 @@ export class StudioStore {
         if (Array.isArray(parsed.history)) {
           next.history = pruneHistory(parsed.history.filter((item) => item && typeof item === 'object').map((item) => ({
             ...item, starred: Boolean(item.starred), sessionId: item.sessionId || '',
+            upscaledFrom: item.upscaledFrom || null,
+            upscaleFactor: item.upscaleFactor || 1,
+            upscaleNoise: item.upscaleNoise ?? null,
           })));
           const keptIds = new Set(next.history.map((item) => item.id));
           for (const draft of Object.values(next.drafts)) {
