@@ -4,8 +4,27 @@ import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export const STATE_VERSION = 1;
-const MAX_HISTORY = 120;
-const MAX_DRAFTS = 200;
+export const MAX_HISTORY = 2000;
+export const MAX_DRAFTS = 1000;
+
+function pruneHistory(history) {
+  if (history.length <= MAX_HISTORY) return history;
+  const starred = history.filter((item) => item.starred === true).slice(0, MAX_HISTORY * 2);
+  const unstarred = history.filter((item) => item.starred !== true).slice(0, Math.max(0, MAX_HISTORY - starred.length));
+  const kept = new Set([...starred, ...unstarred]);
+  // Retain newest-first gallery order while protecting favorites from eviction.
+  return history.filter((item) => kept.has(item));
+}
+
+function pruneDrafts(drafts) {
+  const ids = Object.keys(drafts);
+  if (ids.length <= MAX_DRAFTS) return;
+  ids.sort((a, b) => {
+    const hasImagesA = drafts[a]?.imageIds?.length > 0;
+    const hasImagesB = drafts[b]?.imageIds?.length > 0;
+    return Number(hasImagesA) - Number(hasImagesB) || (drafts[a]?.updatedAt || 0) - (drafts[b]?.updatedAt || 0);
+  }).slice(0, ids.length - MAX_DRAFTS).forEach((id) => { delete drafts[id]; });
+}
 
 export const LEGACY_MODEL_IDS = new Set([
   'nai-diffusion-4-full',
@@ -192,6 +211,38 @@ export function normalizeCharacters(raw) {
   return out;
 }
 
+export function normalizeImg2ImgMeta(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const meta = {
+    enabled: raw.enabled !== false,
+    refId: typeof raw.refId === 'string' ? raw.refId : '',
+    strength: Number(sanitizeNumber(raw.strength ?? 0.65, 0.65, 0.01, 0.99).toFixed(2)),
+    noise: Number(sanitizeNumber(raw.noise ?? 0, 0, 0, 0.99).toFixed(2)),
+  };
+  for (const key of ['width', 'height']) {
+    if (Number.isFinite(Number(raw[key])) && Number(raw[key]) > 0) meta[key] = Math.round(Number(raw[key]));
+  }
+  if (typeof raw.name === 'string') meta.name = raw.name.slice(0, 240);
+  return meta;
+}
+
+export function normalizePreciseRefsMeta(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((ref) => ref && typeof ref === 'object' && !Array.isArray(ref)).slice(0, 8).map((ref, i) => {
+    const meta = {
+      id: typeof ref.id === 'string' && ref.id ? ref.id : `precise-${i + 1}`,
+      enabled: ref.enabled !== false,
+      refId: typeof ref.refId === 'string' ? ref.refId : '',
+      mode: ['character', 'character&style', 'style', 'costume'].includes(ref.mode) ? ref.mode : 'character&style',
+      strength: Number(sanitizeNumber(ref.strength ?? 1, 1, -5, 5).toFixed(2)),
+      fidelity: Number(sanitizeNumber(ref.fidelity ?? 1, 1, 0, 1).toFixed(2)),
+      preferSameOutfit: typeof ref.preferSameOutfit === 'boolean' ? ref.preferSameOutfit : ref.mode !== 'character',
+    };
+    if (typeof ref.name === 'string') meta.name = ref.name.slice(0, 240);
+    return meta;
+  });
+}
+
 export function normalizeEndpoint(raw, existing = null) {
   const id = typeof raw?.id === 'string' && raw.id.trim()
     ? raw.id.trim().replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48)
@@ -339,13 +390,25 @@ export class StudioStore {
           const migratedDrafts = {};
           for (const [k, d] of Object.entries(parsed.drafts)) {
             if (d && typeof d === 'object') {
-              migratedDrafts[k] = { ...d, params: normalizeParams(d.params, next.defaults) };
+              migratedDrafts[k] = {
+                ...d,
+                params: normalizeParams(d.params, next.defaults),
+                img2img: normalizeImg2ImgMeta(d.img2img),
+                preciseRefs: normalizePreciseRefsMeta(d.preciseRefs),
+              };
             }
           }
           next.drafts = migratedDrafts;
+          pruneDrafts(next.drafts);
         }
         if (Array.isArray(parsed.history)) {
-          next.history = parsed.history.slice(0, MAX_HISTORY);
+          next.history = pruneHistory(parsed.history.filter((item) => item && typeof item === 'object').map((item) => ({
+            ...item, starred: Boolean(item.starred), sessionId: item.sessionId || '',
+          })));
+          const keptIds = new Set(next.history.map((item) => item.id));
+          for (const draft of Object.values(next.drafts)) {
+            if (Array.isArray(draft.imageIds)) draft.imageIds = draft.imageIds.filter((id) => keptIds.has(id));
+          }
         }
         this.state = next;
       }
@@ -389,6 +452,8 @@ export class StudioStore {
       prompt: typeof input.prompt === 'string' ? input.prompt : (existing?.prompt || ''),
       negativePrompt: typeof input.negativePrompt === 'string' ? input.negativePrompt : (existing?.negativePrompt || ''),
       characters: input.characters !== undefined ? normalizeCharacters(input.characters) : (existing?.characters || []),
+      img2img: normalizeImg2ImgMeta(input.img2img !== undefined ? input.img2img : existing?.img2img),
+      preciseRefs: normalizePreciseRefsMeta(input.preciseRefs !== undefined ? input.preciseRefs : existing?.preciseRefs),
       presetId,
       applyStylePreset: typeof input.applyStylePreset === 'boolean'
         ? input.applyStylePreset
@@ -403,23 +468,44 @@ export class StudioStore {
     };
 
     this.state.drafts[id] = draft;
-    // Prune oldest drafts if exceeding cap
-    const draftIds = Object.keys(this.state.drafts);
-    if (draftIds.length > MAX_DRAFTS) {
-      draftIds
-        .sort((a, b) => (this.state.drafts[a]?.updatedAt || 0) - (this.state.drafts[b]?.updatedAt || 0))
-        .slice(0, draftIds.length - MAX_DRAFTS)
-        .forEach((oldId) => { delete this.state.drafts[oldId]; });
-    }
+    pruneDrafts(this.state.drafts);
     await this.persist();
     return draft;
   }
 
+  async toggleHistoryStar(id, starred) {
+    await this.ensureLoaded();
+    const item = this.state.history.find((record) => record.id === id);
+    if (!item) throw new Error(`未找到图片记录: ${id}`);
+    item.starred = typeof starred === 'boolean' ? starred : !item.starred;
+    await this.persist();
+    return item;
+  }
+
+  async removeHistoryWhere(predicate) {
+    await this.ensureLoaded();
+    const removed = [];
+    this.state.history = this.state.history.filter((item) => {
+      if (!predicate(item)) return true;
+      removed.push(item);
+      return false;
+    });
+    const removedIds = new Set(removed.map((item) => item.id));
+    for (const draft of Object.values(this.state.drafts)) {
+      if (Array.isArray(draft.imageIds)) draft.imageIds = draft.imageIds.filter((id) => !removedIds.has(id));
+    }
+    await this.persist();
+    return removed;
+  }
+
   async recordImage(record, draftId) {
     await this.ensureLoaded();
+    record = { ...record, starred: Boolean(record.starred), sessionId: record.sessionId || '' };
     this.state.history.unshift(record);
-    if (this.state.history.length > MAX_HISTORY) {
-      this.state.history.length = MAX_HISTORY;
+    this.state.history = pruneHistory(this.state.history);
+    const keptIds = new Set(this.state.history.map((item) => item.id));
+    for (const draft of Object.values(this.state.drafts)) {
+      if (Array.isArray(draft.imageIds)) draft.imageIds = draft.imageIds.filter((id) => keptIds.has(id));
     }
     if (draftId && this.state.drafts[draftId]) {
       const list = this.state.drafts[draftId].imageIds || [];

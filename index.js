@@ -1,12 +1,15 @@
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
 import {
   StudioStore,
   DEFAULT_PARAMS,
   normalizeCharacters,
   normalizeEndpoint,
   normalizeMaxConcurrency,
+  normalizeImg2ImgMeta,
+  normalizePreciseRefsMeta,
   normalizeParams,
   normalizePreset,
   resolveDataDir,
@@ -15,14 +18,63 @@ import {
   MODEL_CATALOG,
   composeFinalPrompts,
   generateImageWithEndpoint,
+  estimateGenerationCost,
+  fetchEndpointBalance,
+  fetchEndpointQuote,
   testEndpointConnection,
 } from './host/novelai.js';
+import { parseNovelAiPngMetadata } from './host/png-meta.js';
 import { detectImageType } from './host/zip.js';
 import { createGenerationGate } from './host/generation-gate.js';
 
 export const name = 'novelai-studio';
 
 const API_BASE = '/api/novelai-studio';
+const REF_ID_PATTERN = /^ref-[a-zA-Z0-9_-]+\.(png|jpg|webp)$/;
+const MAX_REF_BYTES = 20 * 1024 * 1024;
+const MAX_PNG_BYTES = 30 * 1024 * 1024;
+
+function decodeImageDataUrl(value, maxBytes) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error('请提供图片数据');
+  // Bound encoded input before allocating a decoded buffer.
+  if (value.length > Math.ceil(maxBytes / 3) * 4 + 4096) throw new Error(`图片不能超过 ${maxBytes / 1024 / 1024} MB`);
+  const cleaned = value.trim().replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/i, '').replace(/\s+/g, '');
+  if (!cleaned || !/^[a-zA-Z0-9+/]+={0,2}$/.test(cleaned) || cleaned.length % 4 === 1) throw new Error('图片 Base64 数据无效');
+  const buffer = Buffer.from(cleaned, 'base64');
+  if (buffer.length > maxBytes) throw new Error(`图片不能超过 ${maxBytes / 1024 / 1024} MB`);
+  return buffer;
+}
+
+async function readBoundedImage(filePath, maxBytes) {
+  const info = await stat(filePath);
+  if (!info.isFile()) throw new Error('图片文件不存在');
+  if (info.size > maxBytes) throw new Error(`图片不能超过 ${maxBytes / 1024 / 1024} MB`);
+  const data = await readFile(filePath);
+  if (data.length > maxBytes) throw new Error(`图片不能超过 ${maxBytes / 1024 / 1024} MB`);
+  return data;
+}
+
+function validateReferenceImage(data) {
+  const detected = detectImageType(data);
+  if (!detected || (detected.ext === 'png' && !data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))) {
+    throw new Error('仅支持 PNG / JPEG / WebP 格式的参考图片');
+  }
+  return detected;
+}
+
+function openNativeFolder(targetFile, targetDir) {
+  const command = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  const args = process.platform === 'win32'
+    ? (targetFile ? ['/select,', targetFile] : [targetDir])
+    : process.platform === 'darwin' ? (targetFile ? ['-R', targetFile] : [targetDir]) : [targetDir];
+  return new Promise((resolveOpen, reject) => {
+    execFile(command, args, (error) => {
+      // Explorer reports exit code 1 after a successful reveal/open.
+      if (error && !(process.platform === 'win32' && typeof error.code === 'number')) reject(error);
+      else resolveOpen();
+    });
+  });
+}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -52,6 +104,130 @@ function createStudioService(ctx) {
   const generationGate = createGenerationGate(() => store.state?.maxConcurrency ?? 5);
   const dataDir = resolveDataDir();
   const coversDir = join(dataDir, 'preset-covers');
+  const refsDir = join(dataDir, 'ref-assets');
+  let refWriteChain = Promise.resolve();
+
+  async function readInputImage(input, maxBytes) {
+    if (typeof input?.dataUrl === 'string' && input.dataUrl.trim()) return decodeImageDataUrl(input.dataUrl, maxBytes);
+    const state = await store.ensureLoaded();
+    const record = state.history.find((item) => item.id === input?.imageId);
+    if (!record?.filePath) throw new Error('请提供图片数据或有效的历史图片 ID');
+    return readBoundedImage(record.filePath, maxBytes);
+  }
+
+  async function saveReference(input) {
+    const data = await readInputImage(input, MAX_REF_BYTES);
+    const detected = validateReferenceImage(data);
+    const refId = `ref-${Date.now()}-${randomUUID().slice(0, 6)}.${detected.ext}`;
+    const task = refWriteChain.then(async () => {
+      await mkdir(refsDir, { recursive: true });
+      await writeFile(join(refsDir, refId), data, { flag: 'wx' });
+      const files = (await readdir(refsDir, { withFileTypes: true }))
+        .filter((entry) => entry.isFile() && REF_ID_PATTERN.test(entry.name));
+      if (files.length > 150) {
+        const dated = await Promise.all(files.map(async (entry) => ({
+          name: entry.name, time: (await stat(join(refsDir, entry.name))).mtimeMs,
+        })));
+        dated.sort((a, b) => a.time - b.time || a.name.localeCompare(b.name));
+        // Protect the just-written asset even if filesystem timestamps tie.
+        const oldest = dated.filter((entry) => entry.name !== refId).slice(0, files.length - 150);
+        await Promise.all(oldest.map((entry) => unlink(join(refsDir, entry.name))));
+      }
+    });
+    refWriteChain = task.catch(() => {});
+    await task;
+    return { ok: true, refId, url: `.${API_BASE}/ref-image?id=${encodeURIComponent(refId)}`, mediaType: detected.mediaType, bytes: data.length };
+  }
+
+  async function readReference(refId) {
+    if (typeof refId !== 'string' || !REF_ID_PATTERN.test(refId)) throw new Error('参考图片 ID 无效');
+    const data = await readBoundedImage(join(refsDir, refId), MAX_REF_BYTES);
+    return { data, ...validateReferenceImage(data) };
+  }
+
+  async function resolveReference(raw, precise = false) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const meta = precise ? normalizePreciseRefsMeta([raw])[0] : normalizeImg2ImgMeta(raw);
+    if (!meta.enabled) return meta;
+    let imageBase64 = typeof raw.imageBase64 === 'string' ? raw.imageBase64.trim() : '';
+    if (imageBase64) {
+      const data = decodeImageDataUrl(imageBase64, MAX_REF_BYTES);
+      validateReferenceImage(data);
+      // Preserve a provided canvas-normalized image; disk data is fallback only.
+      imageBase64 = data.toString('base64');
+    } else if (meta.refId) {
+      imageBase64 = (await readReference(meta.refId)).data.toString('base64');
+    } else if (raw.imageId) {
+      const saved = await saveReference({ imageId: raw.imageId });
+      meta.refId = saved.refId;
+      imageBase64 = (await readReference(saved.refId)).data.toString('base64');
+    } else {
+      throw new Error('已启用的参考图片缺少图片数据或参考 ID，请重新选择图片');
+    }
+    // A raw image-only request also needs a lightweight ID for subsequent draft generations.
+    if (!meta.refId) meta.refId = (await saveReference({ dataUrl: imageBase64 })).refId;
+    return { ...meta, imageBase64 };
+  }
+
+  async function parsePng(input) {
+    return { ok: true, ...parseNovelAiPngMetadata(await readInputImage(input, MAX_PNG_BYTES)) };
+  }
+
+  async function toggleHistoryStar(id, starred) {
+    const item = await store.toggleHistoryStar(id, starred);
+    return { ok: true, item, history: store.state.history };
+  }
+
+  async function clearUnstarred({ deleteFile = false, sessionId = '' } = {}) {
+    const session = typeof sessionId === 'string' ? sessionId : '';
+    const removed = await store.removeHistoryWhere((item) => !item.starred && (!session || item.sessionId === session));
+    if (deleteFile === true) await Promise.all(removed.filter((item) => item.filePath).map((item) => unlink(item.filePath).catch(() => {})));
+    return { ok: true, removedCount: removed.length, history: store.state.history };
+  }
+
+  async function openFolder({ imageId, cwd = '' } = {}) {
+    const state = await store.ensureLoaded();
+    const record = state.history.find((item) => item.id === imageId);
+    let targetFile = '';
+    if (record?.filePath && (await stat(record.filePath).catch(() => null))?.isFile()) targetFile = resolve(record.filePath);
+    const draftCwd = (record?.draftId ? state.drafts[record.draftId]?.cwd : '') || '';
+    const targetDir = targetFile ? dirname(targetFile) : resolve(state.outputDir || (cwd || draftCwd ? join(cwd || draftCwd, 'novelai-outputs') : join(dataDir, 'outputs')));
+    await mkdir(targetDir, { recursive: true });
+    const opener = ctx.get('openInApp');
+    const reveal = opener && (opener.reveal || opener.revealFile || opener.showItemInFolder);
+    const open = opener && (opener.open || opener.openPath);
+    if (targetFile && typeof reveal === 'function') await reveal.call(opener, targetFile);
+    else if (typeof open === 'function') await open.call(opener, targetDir);
+    else await openNativeFolder(targetFile, targetDir);
+    return { ok: true, path: targetFile || targetDir };
+  }
+
+  async function getBalance(endpointId, signal) {
+    const state = await store.ensureLoaded();
+    const endpoint = state.endpoints.find((item) => item.id === (endpointId || state.activeEndpointId));
+    if (!endpoint) throw new Error(`未找到上游端点: ${endpointId}`);
+    const balance = await fetchEndpointBalance({ endpoint, token: await resolveToken(endpoint.credentialRef), signal });
+    return { ok: true, endpointId: endpoint.id, ...balance };
+  }
+
+  async function quoteGeneration(input, signal) {
+    const state = await store.ensureLoaded();
+    const endpoint = state.endpoints.find((item) => item.id === (input.endpointId || state.activeEndpointId));
+    if (!endpoint) throw new Error(`未找到上游端点: ${input.endpointId}`);
+    const config = { ...state.defaults, ...input };
+    const estimate = estimateGenerationCost(config);
+    let remoteQuote = null;
+    if (input.remoteQuote === true && endpoint.id !== 'official' && /\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+      const token = await resolveToken(endpoint.credentialRef);
+      // Only pass scalar quote inputs, never image data or user prompts.
+      remoteQuote = await fetchEndpointQuote({
+        endpoint, token, signal, model: config.model, width: config.width, height: config.height,
+        steps: config.steps, batchCount: config.batchCount, preciseRefCount: config.preciseRefCount,
+        img2img: config.img2img ? { enabled: Boolean(config.img2img.enabled), strength: config.img2img.strength } : null,
+      });
+    }
+    return { ok: true, estimate, remoteQuote };
+  }
 
   function decoratePresets(presets) {
     return presets.map((p) => ({
@@ -406,6 +582,13 @@ function createStudioService(ctx) {
       ? normalizeCharacters(input.characters)
       : (existingDraft?.characters || []);
     const params = normalizeParams(input?.params, existingDraft?.params || state.defaults);
+    const img2imgInput = input?.img2img !== undefined ? input.img2img : existingDraft?.img2img;
+    const img2img = await resolveReference(img2imgInput);
+    const refsInput = input?.preciseRefs !== undefined ? input.preciseRefs : existingDraft?.preciseRefs;
+    const rawRefs = (Array.isArray(refsInput) ? refsInput : []).filter((ref) => ref && typeof ref === 'object' && !Array.isArray(ref)).slice(0, 8);
+    const refsMeta = normalizePreciseRefsMeta(rawRefs);
+    const preciseRefs = await Promise.all(rawRefs.map((ref, i) => resolveReference({ ...ref, ...refsMeta[i] }, true)));
+    const activePreciseRefCount = preciseRefs.filter((ref) => ref?.enabled !== false && typeof ref?.imageBase64 === 'string' && ref.imageBase64.trim()).length;
 
     const { finalPrompt, finalNegative } = composeFinalPrompts({
       prompt,
@@ -433,6 +616,8 @@ function createStudioService(ctx) {
         prompt,
         negativePrompt,
         characters,
+        img2img: normalizeImg2ImgMeta(img2img),
+        preciseRefs: normalizePreciseRefsMeta(preciseRefs),
         presetId: preset?.id || 'none',
         applyStylePreset,
         endpointId: endpoint.id,
@@ -451,6 +636,8 @@ function createStudioService(ctx) {
       negativePrompt: finalNegative,
       characters,
       params,
+      img2img,
+      preciseRefs,
       signal,
     });
 
@@ -472,6 +659,10 @@ function createStudioService(ctx) {
       const record = {
         id,
         draftId: savedDraft?.id || null,
+        sessionId: input?.sessionId || savedDraft?.sessionId || '',
+        starred: false,
+        hasImg2Img: Boolean(img2img?.enabled),
+        preciseRefCount: activePreciseRefCount,
         title: input?.title || savedDraft?.title || '',
         filePath,
         fileName,
@@ -491,7 +682,7 @@ function createStudioService(ctx) {
         finalPrompt,
         finalNegative,
         characters,
-        params: { ...params, seed: result.seed },
+        params: { ...params, model: result.payload?.model || params.model, seed: result.seed },
       };
       await store.recordImage(record, savedDraft?.id);
       createdRecords.push(record);
@@ -544,6 +735,14 @@ function createStudioService(ctx) {
     deleteHistoryItem,
     generateImage,
     readImageById,
+    saveReference,
+    readReference,
+    parsePng,
+    toggleHistoryStar,
+    clearUnstarred,
+    openFolder,
+    getBalance,
+    quoteGeneration,
   };
 }
 
@@ -569,6 +768,36 @@ export function apply(ctx) {
     };
 
     reg('/state', ['GET'], async () => jsonResponse(await service.getPublicState()));
+
+    reg('/refs/save', ['POST'], async (request) => jsonResponse(await service.saveReference(await readJsonBody(request))));
+
+    reg('/ref-image', ['GET'], async (request) => {
+      const id = new URL(request.url, 'http://localhost').searchParams.get('id') || '';
+      if (!REF_ID_PATTERN.test(id)) return errorResponse('参考图片 ID 无效', 400);
+      try {
+        const img = await service.readReference(id);
+        return new Response(img.data, {
+          headers: { 'content-type': img.mediaType, 'cache-control': 'private, max-age=31536000, immutable' },
+        });
+      } catch { return new Response('Reference image unavailable', { status: 404 }); }
+    });
+
+    reg('/parse-png', ['POST'], async (request) => jsonResponse(await service.parsePng(await readJsonBody(request))));
+
+    reg('/gallery/star', ['POST'], async (request) => {
+      const body = await readJsonBody(request);
+      return jsonResponse(await service.toggleHistoryStar(body.id, body.starred));
+    });
+
+    reg('/gallery/clear-unstarred', ['POST'], async (request) => jsonResponse(await service.clearUnstarred(await readJsonBody(request))));
+    reg('/open-folder', ['POST'], async (request) => jsonResponse(await service.openFolder(await readJsonBody(request))));
+
+    reg('/balance', ['GET'], async (request) => {
+      const endpointId = new URL(request.url, 'http://localhost').searchParams.get('endpointId') || '';
+      return jsonResponse(await service.getBalance(endpointId, request.signal));
+    });
+
+    reg('/quote', ['POST'], async (request) => jsonResponse(await service.quoteGeneration(await readJsonBody(request), request.signal)));
 
     reg('/draft', ['GET'], async (request) => {
       const url = new URL(request.url, 'http://localhost');
@@ -782,6 +1011,8 @@ export function apply(ctx) {
         const cwd = await resolveCwd(exec);
         const sessionId = exec?.agent?.session?.id || '';
         const paramInput = {};
+        const hasExplicitCoords = Array.isArray(args.characters) && args.characters.some((c) => Number.isFinite(Number(c?.center?.x)) || Number.isFinite(Number(c?.center?.y)));
+        if (hasExplicitCoords) paramInput.useCoords = true;
         if (args.model !== undefined) paramInput.model = args.model;
         if (args.width !== undefined) paramInput.width = args.width;
         if (args.height !== undefined) paramInput.height = args.height;
@@ -847,6 +1078,14 @@ export function apply(ctx) {
                 label: { type: 'string' },
                 prompt: { type: 'string' },
                 uc: { type: 'string' },
+                center: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    x: { type: 'number', description: 'Horizontal position 0..1.' },
+                    y: { type: 'number', description: 'Vertical position 0..1.' },
+                  },
+                },
               },
             },
           },
@@ -884,6 +1123,8 @@ export function apply(ctx) {
         const sessionId = exec?.agent?.session?.id || '';
         let draftId = args.draft_id || '';
         const paramInput = {};
+        const hasExplicitCoords = Array.isArray(args.characters) && args.characters.some((c) => Number.isFinite(Number(c?.center?.x)) || Number.isFinite(Number(c?.center?.y)));
+        if (hasExplicitCoords) paramInput.useCoords = true;
         if (args.model !== undefined) paramInput.model = args.model;
         if (args.width !== undefined) paramInput.width = args.width;
         if (args.height !== undefined) paramInput.height = args.height;

@@ -57,14 +57,40 @@ export function composeFinalPrompts({ prompt, negativePrompt, preset, applyStyle
 /**
  * Build a NovelAI-compatible /ai/generate-image request payload for V5 / V5 Medium / V4.5.
  */
-export function buildNovelAiPayload({ prompt, negativePrompt, characters = [], params }) {
+function cleanBase64(value) {
+  return value.replace(/^\s*data:image\/[a-zA-Z0-9+.-]+;base64,/i, '').replace(/\s+/g, '');
+}
+
+function clampedNumber(value, fallback, min, max) {
+  const number = Number(value ?? fallback);
+  return Number(Math.min(max, Math.max(min, Number.isFinite(number) ? number : fallback)).toFixed(2));
+}
+
+function referenceMode(ref, isV5) {
+  const mode = ref.mode;
+  if (isV5) {
+    if (mode === 'character') return ref.preferSameOutfit ? 'character_mainoutfit' : 'character';
+    if (mode === 'character&style') return ref.preferSameOutfit === false ? 'character&style_anyoutfit' : 'character&style';
+    if (mode === 'style' || mode === 'costume') return mode;
+    return 'character&style';
+  }
+  if (mode === 'character_mainoutfit' || mode === 'character') return 'character';
+  if (mode === 'style') return 'style';
+  return 'character&style';
+}
+
+export function buildNovelAiPayload({ prompt, negativePrompt, characters = [], params, img2img = null, preciseRefs = [] }) {
   const seed = params.seed && params.seed > 0
     ? Math.floor(params.seed)
     : Math.floor(Math.random() * 4294967294) + 1;
 
-  const normalizedModel = params.model === 'nai-diffusion-5-medium'
+  const activeRefs = (Array.isArray(preciseRefs) ? preciseRefs : [])
+    .filter((ref) => ref && ref.enabled !== false && typeof ref.imageBase64 === 'string' && ref.imageBase64.trim());
+  let normalizedModel = params.model === 'nai-diffusion-5-medium'
     ? 'nai-diffusion-5-full-medium'
     : params.model;
+  // Medium has no director-reference support; upgrade before applying model constraints.
+  if (isV5MediumModel(normalizedModel) && activeRefs.length > 0) normalizedModel = 'nai-diffusion-5-full';
   const family = modelFamily(normalizedModel);
   const isMedium = family === 'v5-medium';
   const isV5 = family === 'v5' || isMedium;
@@ -141,15 +167,67 @@ export function buildNovelAiPayload({ prompt, negativePrompt, characters = [], p
     prefer_brownian: true,
   };
 
+  const hasImg2Img = Boolean(img2img && img2img.enabled !== false
+    && typeof img2img.imageBase64 === 'string' && img2img.imageBase64.trim());
+  if (hasImg2Img) {
+    parameters.image = cleanBase64(img2img.imageBase64);
+    parameters.strength = clampedNumber(img2img.strength, 0.65, 0.01, 0.99);
+    parameters.noise = clampedNumber(img2img.noise, 0, 0, 0.99);
+    parameters.extra_noise_seed = seed;
+    parameters.color_correct = false;
+  }
+  if (activeRefs.length > 0) {
+    parameters.director_reference_images = activeRefs.map((ref) => cleanBase64(ref.imageBase64));
+    parameters.director_reference_descriptions = activeRefs.map((ref) => ({
+      caption: { base_caption: referenceMode(ref, isV5), char_captions: [] },
+      legacy_uc: false,
+    }));
+    parameters.director_reference_information_extracted = activeRefs.map(() => 1);
+    parameters.director_reference_strength_values = activeRefs.map((ref) =>
+      clampedNumber(ref.strength, 1, isV5 ? -5 : 0, isV5 ? 5 : 1));
+    parameters.director_reference_secondary_strength_values = activeRefs.map((ref) => {
+      if (isV5) return 0;
+      const fidelity = Number(ref.fidelity ?? 1);
+      return Number((1 - Math.min(1, Math.max(0, Number.isFinite(fidelity) ? fidelity : 1))).toFixed(2));
+    });
+  }
+
   return {
     payload: {
       input: prompt,
       model: normalizedModel,
-      action: 'generate',
+      action: hasImg2Img ? 'img2img' : 'generate',
       parameters,
     },
     seed,
   };
+}
+
+export function estimateGenerationCost({ model, width = 832, height = 1216, steps = 28,
+  batchCount = 1, tier = 3, preciseRefCount = 0, img2img = null } = {}) {
+  const pixels = Math.max(64, Number(width) || 832) * Math.max(64, Number(height) || 1216);
+  const refCount = Math.max(0, Math.floor(Number(preciseRefCount) || 0));
+  const isMedium = isV5MediumModel(model) && !(Number(preciseRefCount) > 0);
+  const effectiveSteps = isMedium ? 14 : Math.max(1, Math.min(50, Number(steps) || 28));
+  const isStandardSpec = pixels <= 1048576 && effectiveSteps <= 28;
+  const isOpusFreeBase = Number(tier ?? 3) >= 3 && isStandardSpec;
+  let rawBase = Math.ceil(2.951823174884865e-6 * pixels + 5.753298233447344e-7 * pixels * effectiveSteps);
+  if (img2img?.enabled) {
+    rawBase = Math.max(2, Math.ceil(rawBase * Math.max(0.1, Number(img2img.strength ?? 0.65))));
+  }
+  if (isMedium) rawBase = Math.max(2, Math.ceil(rawBase * 0.5));
+  const baseAnlas = isOpusFreeBase ? 0 : Math.max(2, rawBase);
+  const refAnlas = refCount * 5;
+  const perImageAnlas = baseAnlas + refAnlas;
+  const count = Math.max(1, Math.min(10, Math.floor(Number(batchCount) || 1)));
+  const totalAnlas = perImageAnlas * count;
+  const reasons = [];
+  if (pixels > 1048576) reasons.push('oversize');
+  if (effectiveSteps > 28) reasons.push('high_steps');
+  if (Number(preciseRefCount) > 0) reasons.push('precise_ref');
+  if (Number(tier ?? 3) < 3) reasons.push('non_opus');
+  return { perImageAnlas, baseAnlas, refAnlas, totalAnlas, batchCount: count,
+    isOpusFree: totalAnlas === 0, isStandardSpec, effectiveSteps, reasons };
 }
 
 /**
@@ -331,11 +409,11 @@ function formatUpstreamError(status, body, contentType) {
   return `HTTP ${status}${text ? `: ${text.slice(0, 240)}` : ''}`;
 }
 
-export async function generateImageWithEndpoint({ endpoint, token, prompt, negativePrompt, characters, params, signal }) {
+export async function generateImageWithEndpoint({ endpoint, token, prompt, negativePrompt, characters, params, img2img = null, preciseRefs = [], signal }) {
   if (!endpoint?.generateUrl) {
     throw new Error('当前上游端点未配置生图 API URL');
   }
-  const { payload, seed } = buildNovelAiPayload({ prompt, negativePrompt, characters, params });
+  const { payload, seed } = buildNovelAiPayload({ prompt, negativePrompt, characters, params, img2img, preciseRefs });
   const requestId = randomUUID();
   const headers = {
     'X-Request-ID': requestId,
@@ -453,4 +531,119 @@ export async function testEndpointConnection({ endpoint, token, signal }) {
       ? `连接成功 · ${tierLabel} · 剩余 Anlas: ${anlas}`
       : '连接成功（HTTP 200）',
   };
+}
+
+function subscriptionBalance(parsed) {
+  const tier = parsed?.tier;
+  const fixedAnlas = Number(parsed?.trainingStepsLeft?.fixedTrainingStepsLeft) || 0;
+  const purchasedAnlas = Number(parsed?.trainingStepsLeft?.purchasedTrainingSteps) || 0;
+  const tierNames = { 0: 'Free', 1: 'Tablet', 2: 'Scroll', 3: 'Opus' };
+  return {
+    tier,
+    tierLabel: tierNames[tier] ?? (tier !== undefined ? `Tier ${tier}` : 'Connected'),
+    anlas: fixedAnlas + purchasedAnlas,
+    fixedAnlas,
+    purchasedAnlas,
+  };
+}
+
+// Quote only: image data never leaves this helper. Empty reference placeholders convey
+// the reference count to relays that price director_reference_images by array length.
+export async function fetchEndpointQuote({ endpoint, token, signal, model = 'nai-diffusion-5-full',
+  width = 832, height = 1216, steps = 28, batchCount = 1, preciseRefCount = 0, img2img = null } = {}) {
+  if (!endpoint?.generateUrl || !/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+    return { ok: false, supported: false, message: '该端点未提供兼容的报价 API' };
+  }
+  const refCount = Math.max(0, Math.min(8, Math.floor(Number(preciseRefCount) || 0)));
+  const estimate = estimateGenerationCost({ model, width, height, steps, batchCount, preciseRefCount: refCount, img2img });
+  const normalizedModel = isV5MediumModel(model)
+    ? (refCount > 0 ? 'nai-diffusion-5-full' : 'nai-diffusion-5-full-medium')
+    : model;
+  const parameters = {
+    width: Math.max(64, Number(width) || 832),
+    height: Math.max(64, Number(height) || 1216),
+    steps: estimate.effectiveSteps,
+    n_samples: estimate.batchCount,
+    seed: 0,
+  };
+  if (img2img?.enabled) {
+    parameters.strength = clampedNumber(img2img.strength, 0.65, 0.01, 0.99);
+    parameters.noise = clampedNumber(img2img.noise, 0, 0, 0.99);
+  }
+  if (refCount > 0) parameters.director_reference_images = Array(refCount).fill('');
+  try {
+    const res = await httpRequest({
+      url: endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/ai/quote-image'),
+      method: 'POST',
+      headers: { ...buildAuthHeaders(endpoint, token), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: normalizedModel, action: img2img?.enabled ? 'img2img' : 'generate', input: 'test', parameters }),
+      proxyUrl: endpoint.proxyUrl || '',
+      timeoutMs: 8000,
+      signal,
+    });
+    if (res.status < 200 || res.status >= 300) {
+      return { ok: false, supported: false, message: formatUpstreamError(res.status, res.body, res.contentType) };
+    }
+    let quote = null;
+    try { quote = JSON.parse(res.body.toString('utf8')); } catch {}
+    return { ok: true, supported: true, unitCost: quote?.unitCost ?? quote?.cost, quote };
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason || error;
+    return { ok: false, supported: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+export async function fetchEndpointBalance({ endpoint, token, signal }) {
+  if (!token) return { ok: false, configured: false, supported: false, message: '未配置 Token' };
+  if (!endpoint?.generateUrl && !endpoint?.accountUrl) {
+    return { ok: false, configured: true, supported: false, message: '未配置生图 API URL' };
+  }
+  if (endpoint.accountUrl) {
+    try {
+      const res = await httpRequest({
+        url: endpoint.accountUrl,
+        method: 'GET',
+        headers: buildAuthHeaders(endpoint, token),
+        proxyUrl: endpoint.proxyUrl || '',
+        timeoutMs: 25000,
+        signal,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        return { ok: false, configured: true, supported: true, message: formatUpstreamError(res.status, res.body, res.contentType) };
+      }
+      let parsed = null;
+      try { parsed = JSON.parse(res.body.toString('utf8')); } catch {}
+      return { ok: true, configured: true, supported: true, ...subscriptionBalance(parsed) };
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason || error;
+      return { ok: false, configured: true, supported: true, message: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  if (/\/ai\/generate-image\/?$/i.test(endpoint.generateUrl)) {
+    try {
+      const res = await httpRequest({
+        url: endpoint.generateUrl.replace(/\/ai\/generate-image\/?$/i, '/user/subscription'),
+        method: 'GET',
+        headers: buildAuthHeaders(endpoint, token),
+        proxyUrl: endpoint.proxyUrl || '',
+        timeoutMs: 8000,
+        signal,
+      });
+      if (res.status === 200) {
+        let parsed = null;
+        try { parsed = JSON.parse(res.body.toString('utf8')); } catch {}
+        if (parsed?.trainingStepsLeft || parsed?.tier !== undefined) {
+          return { ok: true, configured: true, supported: true, ...subscriptionBalance(parsed), isRelayVirtual: true };
+        }
+      }
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason || error;
+      // Relays may not implement subscription lookup; try their non-generating quote API.
+    }
+    const quote = await fetchEndpointQuote({ endpoint, token, signal });
+    if (quote.ok) {
+      return { ok: true, configured: true, supported: true, unitCost: quote.unitCost, isQuoteOnly: true };
+    }
+  }
+  return { ok: true, configured: true, supported: false };
 }

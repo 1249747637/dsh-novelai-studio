@@ -249,6 +249,59 @@ window.__ModuleLoader__.load({
         'common.copyImageFailed': '复制图片失败',
         'common.copyImageUnsupported': '当前环境不支持复制图片，请使用下载按钮保存图片',
         'common.empty': '（空）',
+        'gallery.search': '搜提示词 / 标题 / Seed…',
+        'gallery.allStyles': '全部画风',
+        'gallery.star': '收藏',
+        'gallery.unstar': '取消收藏',
+        'gallery.starOnly': '★ 仅看收藏',
+        'gallery.sessionOnly': '仅看当前会话',
+        'gallery.noSession': '未检测到当前会话',
+        'gallery.openFolder': '打开目录',
+        'gallery.deleteFile': '删除含本地文件',
+        'gallery.clean': '清理未收藏',
+        'gallery.cleanConfirm': '确认清理未收藏图片',
+        'gallery.more': '加载更多（剩余',
+        'gallery.remainingUnit': '张）',
+        'gallery.noMatches': '没有匹配的图片',
+        'refs.title': '参考图与垫图',
+        'refs.precise': '角色 / 画风参考',
+        'refs.img2img': '图生图垫图',
+        'refs.upload': '上传图片',
+        'refs.pick': '从画廊选图',
+        'refs.asImg2img': '垫图',
+        'refs.asPrecise': '参考',
+        'refs.character': '角色外貌',
+        'refs.character&style': '角色 + 画风',
+        'refs.style': '仅画风',
+        'refs.costume': '服装参考 (V5)',
+        'refs.sameOutfit': '保留同套服装',
+        'refs.enabled': '启用',
+        'refs.strength': '强度 Strength',
+        'refs.fidelity': '保真度 Fidelity',
+        'refs.redrawStrength': '重绘强度 Strength',
+        'refs.noise': '噪声 Noise',
+        'refs.matchAspect': '匹配底图宽高比',
+        'refs.mediumHint': 'V5 Medium 不支持精准参考，本次出图将自动切换为 V5 Full 通常模式（每张参考图 +5 Anlas）',
+        'refs.missing': '参考图缺少已保存的图片，请重新上传',
+        'coords.title': '2D 站位画板',
+        'coords.reset': '重置站位',
+        'coords.tip': '分离站位开启坐标可防串色；拥抱/贴身交互建议关闭坐标以避免肢体畸变',
+        'png.import': '导入原图反推',
+        'png.drop': '拖入 PNG 原图导入提示词与参数',
+        'png.imported': '已从 PNG 原图导入提示词与参数',
+        'png.onlyPng': '请选择 PNG 原图',
+        'balance.refresh': '点击刷新余额',
+        'balance.unavailable': '余额暂不可用',
+        'balance.quote': '单张',
+        'balance.credits': '积分',
+        'cost.estimate': '预计',
+        'cost.size': '超规格尺寸',
+        'cost.steps': '步数 >28',
+        'cost.refs': '精准参考 +5×',
+        'cost.batch': '批量 ×',
+        'cost.base': '基础 Anlas',
+        'cost.unknownTier': '等级未知，按非 Opus 估算',
+        'cost.quoteHint': '中转积分报价；参考图与超规格费用以端点实际计费为准',
       },
       en: {
         'brand.title': 'NovelAI Studio',
@@ -455,10 +508,102 @@ window.__ModuleLoader__.load({
         'common.copyImageFailed': 'Could not copy image',
         'common.copyImageUnsupported': 'Image copying is unavailable here. Use Download to save the image',
         'common.empty': '(empty)',
+        'gallery.search': 'Search prompts / title / seed…',
+        'gallery.allStyles': 'All styles',
+        'gallery.star': 'Favorite',
+        'gallery.unstar': 'Unfavorite',
+        'gallery.starOnly': '★ Favorites only',
+        'gallery.sessionOnly': 'Current session only',
+        'gallery.noSession': 'No current session detected',
+        'gallery.openFolder': 'Open folder',
+        'gallery.deleteFile': 'Also delete local files',
+        'gallery.clean': 'Clean unfavorited',
+        'gallery.cleanConfirm': 'Confirm removing unfavorited images',
+        'gallery.more': 'Load more (remaining',
+        'gallery.remainingUnit': 'images)',
+        'gallery.noMatches': 'No matching images',
+        'refs.title': 'References & Img2Img',
+        'refs.precise': 'Character / style references',
+        'refs.img2img': 'Img2Img source',
+        'refs.upload': 'Upload image',
+        'refs.pick': 'Pick from gallery',
+        'refs.asImg2img': 'Img2Img',
+        'refs.asPrecise': 'Reference',
+        'refs.character': 'Character appearance',
+        'refs.character&style': 'Character + style',
+        'refs.style': 'Style only',
+        'refs.costume': 'Costume (V5)',
+        'refs.sameOutfit': 'Keep the same outfit',
+        'refs.enabled': 'Enabled',
+        'refs.strength': 'Strength',
+        'refs.fidelity': 'Fidelity',
+        'refs.redrawStrength': 'Redraw strength',
+        'refs.noise': 'Noise',
+        'refs.matchAspect': 'Match source aspect ratio',
+        'refs.mediumHint': 'V5 Medium does not support precise references. This generation switches to V5 Full normal effort (+5 Anlas per reference).',
+        'refs.missing': 'Reference image is not saved. Please upload it again.',
+        'coords.title': '2D character positioning',
+        'coords.reset': 'Reset positions',
+        'coords.tip': 'Enable coordinates for separated characters to reduce color bleed; disable for hugs or close interactions to avoid limb distortion.',
+        'png.import': 'Import original PNG',
+        'png.drop': 'Drop an original PNG to import prompts and parameters',
+        'png.imported': 'Imported prompts and parameters from the original PNG',
+        'png.onlyPng': 'Please select an original PNG',
+        'balance.refresh': 'Click to refresh balance',
+        'balance.unavailable': 'Balance unavailable',
+        'balance.quote': 'Per image',
+        'balance.credits': 'credits',
+        'cost.estimate': 'Estimated',
+        'cost.size': 'Oversized resolution',
+        'cost.steps': 'Steps >28',
+        'cost.refs': 'Precise references +5×',
+        'cost.batch': 'Batch ×',
+        'cost.base': 'Base Anlas',
+        'cost.unknownTier': 'Unknown tier; estimated without Opus discount',
+        'cost.quoteHint': 'Relay credit quote; reference and oversized-image charges depend on the endpoint',
       },
     };
 
     const STYLE_CSS = `
+.nais-hl-wrap { position: relative; width: 100%; min-width: 0; border-radius: 9px; background: var(--dsw-alias-bg-base); }
+.nais-hl-wrap .nais-hl-backdrop, .nais-hl-wrap .nais-hl-textarea {
+  font-family: inherit; font-size: 12.5px; line-height: 1.5; padding: 7px 10px;
+  border: 1px solid transparent; letter-spacing: normal; word-break: break-word;
+  white-space: pre-wrap; overflow-wrap: break-word; overflow-y: auto; overflow-x: auto;
+  box-sizing: border-box; tab-size: 8; width: 100%; border-radius: 9px;
+}
+.nais-hl-backdrop { position: absolute; inset: 0; margin: 0; pointer-events: none; color: var(--dsw-alias-label-primary); scrollbar-color: transparent transparent; }
+.nais-hl-wrap .nais-hl-textarea { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.nais-hl-textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
+.nais-hl-textarea::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); color: transparent; }
+.nais-hl-weight { background: rgba(199,150,49,.13); }
+.nais-hl-prefix { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.nais-hl-negative { background: rgba(215,92,116,.18); color: var(--dsw-alias-label-primary); }
+.nais-hl-negative .nais-hl-prefix { color: var(--dsw-alias-state-error-primary); }
+.nais-hl-warning { background: rgba(231,154,60,.2); text-decoration: underline wavy var(--dsw-alias-state-warning-primary, #cb8532); }
+.nais-hl-curly { background: rgba(56,167,138,.16); }
+.nais-hl-square { background: rgba(154,118,204,.15); }
+.nais-coord-stage { position: relative; margin: 10px auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; overflow: hidden; background: var(--dsw-alias-bg-base); touch-action: none; }
+.nais-coord-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(5,1fr); grid-template-rows: repeat(5,1fr); }
+.nais-coord-cell { border: 0; border-right: 1px dashed var(--dsw-alias-border-l2); border-bottom: 1px dashed var(--dsw-alias-border-l2); padding: 2px; background: transparent; color: var(--dsw-alias-label-tertiary); font-size: 8px; text-align: left; }
+.nais-coord-pin { position: absolute; transform: translate(-50%,-50%); border: 2px solid var(--dsw-alias-bg-base); border-radius: 20px; padding: 4px 7px; color: #fff; box-shadow: 0 1px 5px #0004; font-size: 11px; font-weight: 700; cursor: grab; touch-action: none; z-index: 1; }
+.nais-drop-active { outline: 2px dashed var(--dsw-alias-brand-primary); outline-offset: 4px; border-radius: 12px; }
+.nais-ref-card { display: flex; gap: 10px; padding: 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; }
+.nais-ref-thumb { width: 64px; height: 82px; object-fit: contain; border-radius: 7px; background: var(--dsw-alias-bg-module-platform); flex-shrink: 0; }
+.nais-ref-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.nais-ref-picker { display: grid; grid-template-columns: repeat(auto-fill,minmax(60px,1fr)); gap: 6px; max-height: 180px; overflow: auto; }
+.nais-ref-picker img { width: 100%; height: 70px; object-fit: cover; }
+.nais-star-overlay { position: absolute; right: 8px; top: 8px; z-index: 2; }
+.nais-star[data-starred="true"] { color: var(--dsw-alias-state-warning-primary, #bd8828); background: var(--dsw-alias-bg-base); }
+.nais-medium-card { width: 100%; max-width: 460px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; background: var(--dsw-alias-bg-base); }
+.nais-medium-stage { position: relative; min-height: 160px; max-height: 340px; display: flex; align-items: center; justify-content: center; background-color: var(--dsw-alias-bg-module-platform); background-image: radial-gradient(var(--dsw-alias-border-l2) 1px,transparent 1px); background-size: 12px 12px; }
+.nais-medium-stage img { display: block; width: 100%; max-height: 340px; object-fit: contain; }
+.nais-medium-footer { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.nais-medium-counter { position: absolute; left: 8px; top: 8px; }
+.nais-gallery-preview { position: relative; }
+.nais-balance-pill { max-width: 100%; font-variant-numeric: tabular-nums; }
+.nais-refresh-spin { animation: nais-spin .8s linear infinite; }
+
 @keyframes nais-spin {
   to { transform: rotate(360deg); }
 }
@@ -1991,6 +2136,245 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       return Math.min(1, Math.max(0, n));
     }
 
+    // Highlight tokens are text nodes only; never interpret a prompt as HTML.
+    function tokenizeNaiPrompt(value) {
+      const text = String(value || '');
+      const tokens = [];
+      let plain = '';
+      const flush = () => { if (plain) { tokens.push({ text: plain }); plain = ''; } };
+      for (let i = 0; i < text.length;) {
+        const weight = text.slice(i).match(/^(-?(?:\d+(?:\.\d*)?|\.\d+))::/);
+        if (weight) {
+          flush();
+          const end = text.indexOf('::', i + weight[0].length);
+          const stop = end < 0 ? text.length : end + 2;
+          tokens.push({ text: text.slice(i, stop), prefix: weight[0], kind: end < 0 ? 'warning' : Number(weight[1]) < 0 ? 'negative' : 'weight' });
+          i = stop;
+        } else if (text[i] === '{' || text[i] === '[') {
+          flush();
+          const open = text[i], close = open === '{' ? '}' : ']';
+          let depth = 1, end = i + 1;
+          for (; end < text.length && depth; end++) {
+            if (text[end] === open) depth++;
+            if (text[end] === close) depth--;
+          }
+          tokens.push({ text: text.slice(i, end), kind: open === '{' ? 'curly' : 'square' });
+          i = end;
+        } else { plain += text[i++]; }
+      }
+      flush();
+      return tokens;
+    }
+
+    function HighlightedTextarea({ value = '', className = '', onScroll, ...props }) {
+      const backdropRef = useRef(null);
+      const textareaRef = useRef(null);
+      const tokens = useMemo(() => tokenizeNaiPrompt(value), [value]);
+      useEffect(() => {
+        const el = textareaRef.current, back = backdropRef.current;
+        if (!el || !back) return;
+        const sync = () => { back.scrollTop = el.scrollTop; back.scrollLeft = el.scrollLeft; };
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
+        observer?.observe(el);
+        sync();
+        return () => observer?.disconnect();
+      }, [value]);
+      return h('div', { className: 'nais-hl-wrap' },
+        h('pre', { className: 'nais-hl-backdrop', ref: backdropRef, 'aria-hidden': 'true' },
+          tokens.map((token, i) => h('span', { key: i, className: token.kind ? `nais-hl-${token.kind}` : undefined },
+            token.prefix ? h(React.Fragment, null,
+              h('span', { className: 'nais-hl-prefix' }, token.prefix),
+              token.text.slice(token.prefix.length, token.kind === 'warning' ? undefined : -2),
+              token.kind !== 'warning' ? h('span', { className: 'nais-hl-prefix' }, '::') : null
+            ) : token.text)),
+          value.endsWith('\n') ? '\n' : null
+        ),
+        h('textarea', { ...props, ref: textareaRef, value, className: `${className} nais-textarea nais-hl-textarea`,
+          onScroll: (e) => {
+            if (backdropRef.current) { backdropRef.current.scrollTop = e.target.scrollTop; backdropRef.current.scrollLeft = e.target.scrollLeft; }
+            onScroll?.(e);
+          },
+        })
+      );
+    }
+
+    function CharacterCoordBoard({ characters, params, updateChar, patchParams, t }) {
+      const stageRef = useRef(null);
+      const dragRef = useRef(null);
+      const [selected, setSelected] = useState(0);
+      const place = (idx, e) => {
+        const rect = stageRef.current?.getBoundingClientRect();
+        if (!rect || !rect.width || !rect.height) return;
+        const x = Number(parseCoord((e.clientX - rect.left) / rect.width).toFixed(2));
+        const y = Number(parseCoord((e.clientY - rect.top) / rect.height).toFixed(2));
+        updateChar(idx, { center: { x, y } });
+        if (!params.useCoords) patchParams({ useCoords: true });
+      };
+      const ratio = Math.max(.1, Number(params.width) / Number(params.height) || 1);
+      return h('div', { className: 'nais-section' },
+        h('div', { className: 'nais-row-between' },
+          h('span', { className: 'nais-label' }, t('coords.title')),
+          h(ToggleSwitch, { label: t('card.useCoords'), checked: Boolean(params.useCoords), onChange: (v) => patchParams({ useCoords: v }) }),
+          h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => {
+            const n = characters.length;
+            characters.forEach((ch, i) => updateChar(i, { center: { x: n === 1 ? .5 : Number((.5 + (i / (n - 1) - .5) * (n === 2 ? .44 : .56)).toFixed(2)), y: .5 } }));
+          } }, t('coords.reset'))
+        ),
+        h('div', { className: 'nais-muted' }, t('coords.tip')),
+        h('div', { className: 'nais-coord-stage', ref: stageRef, style: { width: `${Math.min(220, 190 * ratio)}px`, maxWidth: '100%', aspectRatio: `${params.width} / ${params.height}`, maxHeight: '190px' },
+          onPointerMove: (e) => { if (dragRef.current !== null) place(dragRef.current, e); },
+          onPointerUp: (e) => { if (dragRef.current !== null) place(dragRef.current, e); dragRef.current = null; },
+          onPointerCancel: () => { dragRef.current = null; },
+          onLostPointerCapture: () => { dragRef.current = null; },
+        },
+          h('div', { className: 'nais-coord-grid' }, Array.from({ length: 25 }, (_, i) => h('button', {
+            key: i, type: 'button', className: 'nais-coord-cell', title: `${'ABCDE'[i % 5]}${Math.floor(i / 5) + 1}`,
+            onClick: () => { updateChar(Math.min(selected, characters.length - 1), { center: { x: (i % 5 + .5) / 5, y: (Math.floor(i / 5) + .5) / 5 } }); patchParams({ useCoords: true }); },
+          }, `${'ABCDE'[i % 5]}${Math.floor(i / 5) + 1}`))),
+          characters.map((ch, i) => h('button', { key: ch.id || i, type: 'button', className: 'nais-coord-pin',
+            title: `C${i + 1} · ${ch.label || ''} (${ch.center?.x ?? .5}, ${ch.center?.y ?? .5})`,
+            style: { left: `${parseCoord(ch.center?.x) * 100}%`, top: `${parseCoord(ch.center?.y) * 100}%`, background: `hsl(${(i * 137 + 205) % 360} 55% 40%)` },
+            'aria-pressed': selected === i,
+            onPointerDown: (e) => { if (e.button !== 0) return; e.preventDefault(); setSelected(i); dragRef.current = i; e.currentTarget.setPointerCapture(e.pointerId); place(i, e); },
+            onKeyDown: (e) => {
+              const dirs = { ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, -.02], ArrowDown: [0, .02] };
+              if (!dirs[e.key]) return;
+              e.preventDefault(); setSelected(i);
+              updateChar(i, { center: { x: Number(parseCoord(parseCoord(ch.center?.x) + dirs[e.key][0]).toFixed(2)), y: Number(parseCoord(parseCoord(ch.center?.y) + dirs[e.key][1]).toFixed(2)) } });
+              patchParams({ useCoords: true });
+            },
+          }, `C${i + 1}`))
+        )
+      );
+    }
+
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error('Unable to read image'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImageElement(src, signal) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        let timer;
+        const cleanup = () => { clearTimeout(timer); image.onload = null; image.onerror = null; signal?.removeEventListener('abort', abort); };
+        const fail = (err) => { cleanup(); image.src = ''; reject(err); };
+        const abort = () => fail(new DOMException('Aborted', 'AbortError'));
+        if (signal?.aborted) { abort(); return; }
+        image.onload = () => { const valid = image.naturalWidth && image.naturalHeight; cleanup(); valid ? resolve(image) : reject(new Error('Invalid image dimensions')); };
+        image.onerror = () => fail(new Error('Unable to load reference image'));
+        signal?.addEventListener('abort', abort, { once: true });
+        timer = setTimeout(() => fail(new Error('Reference image loading timed out')), 30000);
+        image.src = src;
+      });
+    }
+
+    async function normalizeImg2ImgBase64(src, targetW, targetH, signal) {
+      const image = await loadImageElement(src, signal);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(Number(targetW) || 832));
+      canvas.height = Math.max(1, Math.round(Number(targetH) || 1216));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas is unavailable');
+      const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+      const w = image.naturalWidth * scale, ht = image.naturalHeight * scale;
+      ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - ht) / 2, w, ht);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }
+
+    async function normalizePreciseRefBase64(src, signal) {
+      const image = await loadImageElement(src, signal);
+      const ratio = image.naturalWidth / image.naturalHeight;
+      const { w, h: ht } = ratio < .85 ? { w: 1024, h: 1536 } : ratio > 1.18 ? { w: 1536, h: 1024 } : { w: 1472, h: 1472 };
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = ht;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas is unavailable');
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, w, ht);
+      const scale = Math.min(w / image.naturalWidth, ht / image.naturalHeight);
+      const dw = image.naturalWidth * scale, dh = image.naturalHeight * scale;
+      ctx.drawImage(image, (w - dw) / 2, (ht - dh) / 2, dw, dh);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }
+
+    function referenceSource(ref) {
+      if (ref?.refId) return `${API_BASE}/ref-image?id=${encodeURIComponent(ref.refId)}`;
+      if (ref?.url) return ref.url;
+      throw new Error('Reference image is not saved. Please upload it again.');
+    }
+
+    function referenceMetadata(img2img, preciseRefs, model) {
+      const v5 = isV5Model(model);
+      return {
+        img2img: img2img ? { enabled: img2img.enabled !== false, refId: img2img.refId, strength: img2img.strength ?? .65, noise: img2img.noise ?? 0, name: img2img.name || '' } : null,
+        preciseRefs: (preciseRefs || []).map((ref) => ({ id: ref.id, enabled: ref.enabled !== false, refId: ref.refId, mode: !v5 && ref.mode === 'costume' ? 'character' : ref.mode || 'character', strength: Math.min(v5 ? 5 : 1, Math.max(0, Number(ref.strength ?? 1))), fidelity: ref.fidelity ?? 1, preferSameOutfit: ref.preferSameOutfit ?? ref.mode === 'character&style', name: ref.name || '' })),
+      };
+    }
+
+    async function prepareGenerationReferences(draft, signal) {
+      const metadata = referenceMetadata(draft.img2img, draft.preciseRefs, draft.params?.model);
+      const active = metadata.preciseRefs.filter((r) => r.enabled);
+      const params = { ...draft.params };
+      if (active.length && isV5MediumModel(params.model)) params.model = 'nai-diffusion-5-full';
+      return { params,
+        img2img: metadata.img2img?.enabled ? { ...metadata.img2img, imageBase64: await normalizeImg2ImgBase64(referenceSource(draft.img2img), params.width, params.height, signal) } : metadata.img2img,
+        preciseRefs: await Promise.all(metadata.preciseRefs.map(async (ref, i) => ref.enabled ? { ...ref, imageBase64: await normalizePreciseRefBase64(referenceSource(draft.preciseRefs[i]), signal) } : ref)),
+      };
+    }
+
+    function currentSessionId(draft) {
+      if (draft?.sessionId) return draft.sessionId;
+      try {
+        const location = window.location;
+        const query = new URLSearchParams(location.search);
+        const explicit = query.get('sessionId') || query.get('session');
+        if (explicit) return explicit;
+        const match = `${location.pathname}${location.hash}`.match(/(?:sessions?|conversations?|chat)[/=]([^/?#&]+)/i) || location.hash.match(/sessionId=([^&]+)/i);
+        return match ? decodeURIComponent(match[1]) : '';
+      } catch { return ''; }
+    }
+
+    function estimateGenerationCost(params, balance, refs, count, img2img = null) {
+      const refCount = (refs || []).filter((r) => r.enabled !== false).length;
+      const pixels = Math.max(64, Number(params.width) || 832) * Math.max(64, Number(params.height) || 1216);
+      const medium = isV5MediumModel(params.model) && !refCount;
+      const steps = medium ? 14 : Math.max(1, Math.min(50, Number(params.steps) || 28));
+      const free = pixels <= 1048576 && steps <= 28 && Number(balance?.tier ?? 3) >= 3;
+      let rawBase = Math.ceil(2.951823174884865e-6 * pixels + 5.753298233447344e-7 * pixels * steps);
+      if (img2img?.enabled) rawBase = Math.max(2, Math.ceil(rawBase * Math.max(.1, Number(img2img.strength ?? .65))));
+      if (medium) rawBase = Math.max(2, Math.ceil(rawBase * .5));
+      const base = free ? 0 : Math.max(2, rawBase);
+      const batch = Math.max(1, Math.min(10, Math.floor(Number(count) || 1)));
+      return { totalAnlas: (base + 5 * refCount) * batch, base, refCount, pixels, steps, medium };
+    }
+
+    function StarButton({ bus, item, t, onError, overlay = false }) {
+      const snap = useStudioBus(bus);
+      const [busy, setBusy] = useState(false);
+      const latest = snap.history.find((x) => x.id === item.id) || item;
+      return h('button', { type: 'button', className: `nais-btn nais-btn-sm nais-star${overlay ? ' nais-star-overlay' : ''}`, 'data-starred': Boolean(latest.starred), 'aria-pressed': Boolean(latest.starred), 'aria-label': t(latest.starred ? 'gallery.unstar' : 'gallery.star'), title: t(latest.starred ? 'gallery.unstar' : 'gallery.star'), disabled: busy,
+        onClick: async (e) => {
+          e.stopPropagation(); setBusy(true);
+          try { const starred = !latest.starred; const result = await apiPost('/gallery/star', { id: item.id, starred }); bus.toggleImageStarLocal(item.id, result.item?.starred ?? starred); }
+          catch (err) { onError?.(String(err?.message || err)); }
+          finally { setBusy(false); }
+        },
+      }, latest.starred ? '★' : '☆');
+    }
+
+    function BalancePill({ bus, endpointId, t }) {
+      const snap = useStudioBus(bus);
+      const balance = snap.balanceByEndpoint[endpointId];
+      useEffect(() => { if (endpointId && snap.loaded && !balance) void bus.fetchBalance(endpointId); }, [bus, endpointId, snap.loaded]);
+      const quote = balance?.isQuoteOnly || balance?.isRelayVirtual;
+      const label = quote && balance.unitCost != null ? `${t('balance.quote')} ~${balance.unitCost} ${t('balance.credits')}` : balance?.supported && balance.anlas != null ? `${balance.tierLabel ? `${balance.tierLabel} · ` : ''}${Number(balance.anlas).toLocaleString()} Anlas` : t('balance.unavailable');
+      return h('button', { type: 'button', className: 'nais-btn nais-btn-sm nais-balance-pill', disabled: balance?.loading, title: `${t('balance.refresh')}${balance?.message ? ` · ${balance.message}` : ''}`, onClick: () => void bus.fetchBalance(endpointId, true) },
+        h('span', { className: balance?.loading ? 'nais-refresh-spin' : '' }, h(RefreshIcon, { size: 11 })), label);
+    }
+
     // --- Shared client-side store so inline cards & right sidebar stay in sync ---
     const LS_CONFIG_KEY = 'dsh.novelai-studio.v1.lastConfig';
     const LS_SIDEBAR_KEY = 'dsh.novelai-studio.v1.sidebarDraft';
@@ -2098,6 +2482,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         ],
         drafts: {},
         draftImages: {},
+        inlineTasks: {},
+        balanceByEndpoint: {},
+        deleteFile: (() => { try { return window.localStorage.getItem('dsh.novelai-studio.v1.deleteFile') === 'true'; } catch { return false; } })(),
         sidebarDraft: cachedSidebar && typeof cachedSidebar === 'object' ? cachedSidebar : null,
         sidebarSyncRev: 0,
         sidebarTab: 'studio',
@@ -2112,6 +2499,11 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       let historyMutationSeq = 0;
       let refreshRequestSeq = 0;
       const deletedImageIds = new Set();
+      const starredOverrides = new Map();
+      const balanceRequests = new Map();
+      const balanceRefreshPending = new Set();
+      const inlineDraftIds = new Map();
+      const normalizeImages = (list) => (list || []).filter((x) => !deletedImageIds.has(x.id)).map((x) => starredOverrides.has(x.id) ? { ...x, starred: starredOverrides.get(x.id) } : x);
 
       function emit() {
         for (const fn of [...listeners]) {
@@ -2140,10 +2532,90 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       function update(patch) {
         if (patch.history) {
           historyMutationSeq += 1;
-          patch = { ...patch, history: patch.history.filter((x) => !deletedImageIds.has(x.id)) };
+          patch = { ...patch, history: normalizeImages(patch.history) };
         }
+        if (patch.draftImages) patch = { ...patch, draftImages: Object.fromEntries(Object.entries(patch.draftImages).map(([id, list]) => [id, normalizeImages(list)])) };
+        const previousEndpoint = snapshot.activeEndpointId;
         snapshot = { ...snapshot, ...patch };
         emit();
+        if (snapshot.loaded && (!snapshot.balanceByEndpoint[snapshot.activeEndpointId] || previousEndpoint !== snapshot.activeEndpointId)) void fetchBalance(snapshot.activeEndpointId);
+      }
+
+      function setDeleteFile(value) {
+        try { window.localStorage.setItem('dsh.novelai-studio.v1.deleteFile', String(Boolean(value))); } catch {}
+        update({ deleteFile: Boolean(value) });
+      }
+
+      function toggleImageStarLocal(id, starred) {
+        starredOverrides.set(id, Boolean(starred));
+        update({ history: snapshot.history, draftImages: snapshot.draftImages });
+      }
+
+      async function fetchBalance(endpointId = snapshot.activeEndpointId, force = false) {
+        if (!endpointId) return null;
+        if (balanceRequests.has(endpointId)) {
+          if (force) balanceRefreshPending.add(endpointId);
+          return balanceRequests.get(endpointId);
+        }
+        if (!force && snapshot.balanceByEndpoint[endpointId]?.fetchedAt > Date.now() - 30000) return snapshot.balanceByEndpoint[endpointId];
+        // Register the promise before emitting loading, so automatic fetches cannot recurse.
+        const request = Promise.resolve().then(() => apiGet(`/balance?endpointId=${encodeURIComponent(endpointId)}`))
+          .then((data) => { update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...data, loading: false, fetchedAt: Date.now() } } }); return data; })
+          .catch((err) => { update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...snapshot.balanceByEndpoint[endpointId], loading: false, error: String(err?.message || err), fetchedAt: Date.now() } } }); return null; })
+          .finally(() => {
+            balanceRequests.delete(endpointId);
+            if (balanceRefreshPending.delete(endpointId)) void fetchBalance(endpointId, true);
+          });
+        balanceRequests.set(endpointId, request);
+        update({ balanceByEndpoint: { ...snapshot.balanceByEndpoint, [endpointId]: { ...snapshot.balanceByEndpoint[endpointId], loading: true } } });
+        return request;
+      }
+
+      function recordGeneration(res, id, fallback) {
+        const created = res.images || (res.image ? [res.image] : []);
+        const merged = new Map((snapshot.draftImages[id] || []).map((img) => [img.id, img]));
+        for (const img of [...(res.draftImages || []), ...created]) merged.set(img.id, img);
+        const ids = new Set(created.map((x) => x.id));
+        update({ history: [...created, ...snapshot.history.filter((x) => !ids.has(x.id))] });
+        const draft = res.draft || fallback || snapshot.drafts[id];
+        if (draft) setDraftLocal(id, draft, [...merged.values()].sort((a, b) => Number(b.createdAt) - Number(a.createdAt)));
+        return created;
+      }
+
+      async function generateInline(item, effectiveDraft) {
+        const key = item.draftId || item.callId || effectiveDraft.id;
+        if (!key || snapshot.inlineTasks[key]?.status === 'running') return;
+        const abortController = new AbortController();
+        const task = { status: 'running', startedAt: Date.now(), abortController, error: '' };
+        const setTask = (patch) => update({ inlineTasks: { ...snapshot.inlineTasks, [key]: { ...task, ...patch } } });
+        setTask({});
+        const endpointId = effectiveDraft.endpointId || snapshot.activeEndpointId;
+        try {
+          if (!snapshot.loaded) await refreshState();
+          const draft = { ...effectiveDraft, endpointId, presetId: effectiveDraft.presetId || snapshot.activePresetId, params: { ...snapshot.defaults, ...effectiveDraft.params }, sessionId: currentSessionId(effectiveDraft) };
+          let id = inlineDraftIds.get(key) || (item.hasServerDraft ? item.draftId : '');
+          if (!id) {
+            const saved = await apiPost('/draft/save', { ...draft, id: undefined }, abortController.signal);
+            id = saved.draft.id; inlineDraftIds.set(key, id);
+            setDraftLocal(id, saved.draft, saved.images || []);
+            setDraftLocal(key, saved.draft, saved.images || []);
+          }
+          const refs = await prepareGenerationReferences(draft, abortController.signal);
+          if (abortController.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          const res = await apiPost('/generate', { ...draft, ...refs, draftId: id }, abortController.signal);
+          recordGeneration(res, id, { ...draft, id });
+          if (key !== id) setDraftLocal(key, snapshot.drafts[id], snapshot.draftImages[id]);
+          setTask({ status: 'done', abortController: null });
+        } catch (err) {
+          setTask({ status: abortController.signal.aborted ? 'cancelled' : 'error', abortController: null, error: abortController.signal.aborted ? '' : String(err?.message || err) });
+        } finally { void fetchBalance(endpointId, true); }
+      }
+
+      async function addReferenceToStudio(image, kind) {
+        const result = await apiPost('/refs/save', { imageId: image.id });
+        const current = snapshot.sidebarDraft || { id: `blank-${Date.now()}`, prompt: '', negativePrompt: '', characters: [], params: snapshot.defaults, presetId: snapshot.activePresetId, endpointId: snapshot.activeEndpointId, applyStylePreset: snapshot.applyStylePreset };
+        const ref = { id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, refId: result.refId, enabled: true, name: image.title || image.fileName || '', strength: kind === 'img2img' ? .65 : 1, noise: 0, fidelity: 1, mode: 'character', preferSameOutfit: false };
+        focusInSidebar({ ...current, ...(kind === 'img2img' ? { img2img: ref } : { preciseRefs: [...(current.preciseRefs || []), ref] }) }, 'studio');
       }
 
       function rememberConfig(patch) {
@@ -2175,6 +2647,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         };
         saveConfigCache(snapshot);
         emit();
+        if (snapshot.loaded) void fetchBalance(nextEndpointId);
 
         pendingConfigPatch = {
           activeEndpointId: nextEndpointId,
@@ -2310,7 +2783,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           const first = syncedToolCalls.values().next().value;
           if (first !== undefined) syncedToolCalls.delete(first);
         }
-        if (draftId) void fetchDraft(draftId);
+        if (draftId) void fetchDraft(draftId).then((result) => fetchBalance(result?.draft?.endpointId || snapshot.activeEndpointId, true));
+        else void fetchBalance(snapshot.activeEndpointId, true);
         void refreshState(true);
       }
 
@@ -2320,6 +2794,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       }
 
       function dispose() {
+        Object.values(snapshot.inlineTasks).forEach((task) => task.abortController?.abort());
         if (persistTimer) {
           clearTimeout(persistTimer);
           persistTimer = null;
@@ -2335,6 +2810,12 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         fetchDraft,
         setDraftLocal,
         removeImageLocal,
+        toggleImageStarLocal,
+        setDeleteFile,
+        fetchBalance,
+        recordGeneration,
+        generateInline,
+        addReferenceToStudio,
         focusInSidebar,
         syncSidebarDraftQuiet,
         rememberConfig,
@@ -2632,7 +3113,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         setDeleteErr('');
         const targetId = current.id;
         try {
-          await apiPost('/gallery/delete', { id: targetId, deleteFile: false });
+          await apiPost('/gallery/delete', { id: targetId, deleteFile: bus?.getSnapshot().deleteFile ?? false });
           if (bus) {
             bus.removeImageLocal(targetId);
             void bus.refreshState(true);
@@ -2879,6 +3360,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
             className: 'nais-btn nais-btn-sm',
             style: { textDecoration: 'none' },
           }, h(DownloadIcon, { size: 12 }), t('card.download')),
+          bus && canDelete ? h(StarButton, { bus, item: current, t, onError: setDeleteErr }) : null,
           canDelete
             ? h('button', {
                 type: 'button',
@@ -2942,6 +3424,99 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       );
     }
 
+    function ReferencePanel({ bus, t, img2img, preciseRefs, onImg2img, onPreciseRefs, params, patchParams, onError }) {
+      const snap = useStudioBus(bus);
+      const isV5 = isV5Model(params.model);
+      const isV5Medium = isV5MediumModel(params.model);
+      const activeCount = (img2img?.enabled ? 1 : 0) + preciseRefs.filter((r) => r.enabled !== false).length;
+      const [expanded, setExpanded] = useState(Boolean(img2img?.enabled || preciseRefs.length));
+      const [picker, setPicker] = useState('');
+      const [pickCount, setPickCount] = useState(60);
+      const [busy, setBusy] = useState(false);
+      const inputRef = useRef(null);
+      const uploadKind = useRef('precise');
+      useEffect(() => { if (img2img?.enabled || preciseRefs.length) setExpanded(true); }, [img2img?.enabled, preciseRefs.length]);
+      const saveRef = async (body, kind, name) => {
+        setBusy(true);
+        try {
+          const result = await apiPost('/refs/save', body);
+          const ref = { id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, enabled: true, refId: result.refId, name: name || '', mode: 'character', strength: kind === 'img2img' ? .65 : 1, noise: 0, fidelity: 1, preferSameOutfit: false };
+          if (kind === 'img2img') onImg2img(ref);
+          else onPreciseRefs((prev) => [...prev, ref]);
+          setPicker(''); setExpanded(true);
+        } catch (err) { onError(String(err?.message || err)); }
+        finally { setBusy(false); }
+      };
+      const updateRef = (id, patch) => onPreciseRefs((prev) => prev.map((ref) => ref.id === id ? { ...ref, ...patch } : ref));
+      const slider = (label, value, min, max, step, onChange) => h('div', { className: 'nais-section', style: { gap: '2px' } },
+        h('div', { className: 'nais-row-between' }, h('span', { className: 'nais-muted' }, label),
+          h('input', { type: 'number', className: 'nais-val-input', 'aria-label': label, min, max, step, value, onChange: (e) => onChange(Math.min(max, Math.max(min, Number(e.target.value) || 0))) })),
+        h('input', { type: 'range', className: 'nais-range', 'aria-label': label, min, max, step, value, onChange: (e) => onChange(Number(e.target.value)) }));
+      const uploadActions = (kind) => h('div', { className: 'nais-row' },
+        h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: busy, onClick: () => { uploadKind.current = kind; inputRef.current?.click(); } }, t('refs.upload')),
+        h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: busy, onClick: () => { setPickCount(60); setPicker((value) => value === kind ? '' : kind); } }, t('refs.pick')));
+      const matchAspect = async () => {
+        try {
+          const image = await loadImageElement(referenceSource(img2img));
+          const ratio = image.naturalWidth / image.naturalHeight;
+          const closest = SIZE_PRESETS.reduce((a, b) => Math.abs(Math.log(b.w / b.h / ratio)) < Math.abs(Math.log(a.w / a.h / ratio)) ? b : a);
+          if (Math.abs(Math.log(closest.w / closest.h / ratio)) < .12) patchParams({ width: closest.w, height: closest.h });
+          else {
+            const w = Math.max(64, Math.min(2048, Math.round(Math.sqrt(1048576 * ratio) / 64) * 64));
+            const ht = Math.max(64, Math.min(2048, Math.round(w / ratio / 64) * 64));
+            patchParams({ width: w, height: ht });
+          }
+        } catch (err) { onError(String(err?.message || err)); }
+      };
+      return h('div', { className: 'nais-panel' },
+        h('button', { type: 'button', className: 'nais-details-btn', 'aria-expanded': expanded, onClick: () => setExpanded((v) => !v) }, `${expanded ? '▾' : '▸'} ${t('refs.title')} `, h('span', { className: 'nais-badge' }, activeCount)),
+        h('input', { type: 'file', accept: 'image/*', ref: inputRef, style: { display: 'none' }, onChange: async (e) => {
+          const file = e.target.files?.[0], kind = uploadKind.current; e.target.value = '';
+          if (!file) return;
+          setBusy(true);
+          try { await saveRef({ dataUrl: await readImageFile(file) }, kind, file.name); }
+          catch (err) { onError(String(err?.message || err)); }
+          finally { setBusy(false); }
+        } }),
+        expanded ? h(React.Fragment, null,
+          h('div', { className: 'nais-row-between' }, h('span', { className: 'nais-label' }, t('refs.precise')), uploadActions('precise')),
+          preciseRefs.map((ref, index) => {
+            const mode = !isV5 && ref.mode === 'costume' ? 'character' : ref.mode || 'character';
+            return h('div', { className: 'nais-ref-card', key: ref.id || index },
+              h('img', { className: 'nais-ref-thumb', src: ref.refId ? `${API_BASE}/ref-image?id=${encodeURIComponent(ref.refId)}` : ref.url, alt: ref.name || t('refs.precise') }),
+              h('div', { className: 'nais-ref-fields' },
+                h('div', { className: 'nais-row-between' }, h('span', { className: 'nais-muted' }, ref.name || `${t('refs.precise')} ${index + 1}`),
+                  h(ToggleSwitch, { checked: ref.enabled !== false, label: t('refs.enabled'), onChange: (v) => updateRef(ref.id, { enabled: v }) }),
+                  h('button', { type: 'button', className: 'nais-btn nais-btn-sm nais-btn-danger', onClick: () => onPreciseRefs((prev) => prev.filter((r) => r.id !== ref.id)) }, t('card.remove'))),
+                h('select', { className: 'nais-select', value: mode, 'aria-label': t('refs.precise'), onChange: (e) => updateRef(ref.id, { mode: e.target.value, preferSameOutfit: e.target.value === 'character&style' }) },
+                  ['character', 'character&style', 'style', ...(isV5 ? ['costume'] : [])].map((value) => h('option', { key: value, value }, t(`refs.${value}`)))),
+                isV5 && (mode === 'character' || mode === 'character&style') ? h(ToggleSwitch, { checked: ref.preferSameOutfit ?? mode === 'character&style', label: t('refs.sameOutfit'), onChange: (v) => updateRef(ref.id, { preferSameOutfit: v }) }) : null,
+                slider(t('refs.strength'), Math.min(isV5 ? 5 : 1, ref.strength ?? 1), 0, isV5 ? 5 : 1, isV5 ? .1 : .05, (v) => updateRef(ref.id, { strength: v })),
+                !isV5 ? slider(t('refs.fidelity'), ref.fidelity ?? 1, 0, 1, .05, (v) => updateRef(ref.id, { fidelity: v })) : null
+              ));
+          }),
+          isV5Medium && preciseRefs.some((ref) => ref.enabled !== false) ? h('div', { className: 'nais-info-strip' }, t('refs.mediumHint')) : null,
+          h('div', { className: 'nais-row-between', style: { borderTop: '1px solid var(--dsw-alias-border-l2)', paddingTop: '10px' } }, h('span', { className: 'nais-label' }, t('refs.img2img')), uploadActions('img2img')),
+          img2img ? h('div', { className: 'nais-ref-card' },
+            h('img', { className: 'nais-ref-thumb', src: img2img.refId ? `${API_BASE}/ref-image?id=${encodeURIComponent(img2img.refId)}` : img2img.url, alt: img2img.name || t('refs.img2img') }),
+            h('div', { className: 'nais-ref-fields' },
+              h('div', { className: 'nais-row-between' }, h(ToggleSwitch, { checked: img2img.enabled !== false, label: t('refs.enabled'), onChange: (v) => onImg2img((prev) => ({ ...prev, enabled: v })) }),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void matchAspect() }, t('refs.matchAspect')),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-danger nais-btn-sm', onClick: () => onImg2img(null) }, t('settings.clearToken'))),
+              slider(t('refs.redrawStrength'), img2img.strength ?? .65, .01, .99, .01, (v) => onImg2img((prev) => ({ ...prev, strength: v }))),
+              slider(t('refs.noise'), img2img.noise ?? 0, 0, .99, .01, (v) => onImg2img((prev) => ({ ...prev, noise: v })))
+            )) : null,
+          picker ? h('div', { className: 'nais-section' },
+            h('div', { className: 'nais-row-between' }, h('span', { className: 'nais-muted' }, t(picker === 'img2img' ? 'refs.img2img' : 'refs.precise')),
+              h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => setPicker('') }, t('common.close'))),
+            h('div', { className: 'nais-ref-picker' }, snap.history.slice(0, pickCount).map((image) => h('button', { type: 'button', className: 'nais-img-btn', key: image.id, disabled: busy, title: image.title || image.fileName, onClick: () => void saveRef({ imageId: image.id }, picker, image.title || image.fileName) }, h('img', { src: image.url, alt: image.title || image.fileName || t('refs.pick'), loading: 'lazy' })))),
+            !snap.history.length ? h('span', { className: 'nais-muted' }, t('gallery.empty')) : null,
+            snap.history.length > pickCount ? h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => setPickCount((n) => n + 60) }, `${t('gallery.more')} ${snap.history.length - pickCount} ${t('gallery.remainingUnit')}`) : null
+          ) : null
+        ) : null
+      );
+    }
+
     // --- Reusable Prompt + Style + Endpoint + Parameter Editor + Live Canvas ---
     function PromptWorkbench({
       bus,
@@ -2962,6 +3537,12 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       const [prompt, setPrompt] = useState(initialDraft.prompt || '');
       const [negativePrompt, setNegativePrompt] = useState(initialDraft.negativePrompt || '');
       const [characters, setCharacters] = useState(() => Array.isArray(initialDraft.characters) ? initialDraft.characters : []);
+      const [img2img, setImg2img] = useState(initialDraft.img2img || null);
+      const [preciseRefs, setPreciseRefs] = useState(initialDraft.preciseRefs || []);
+      const [dragOver, setDragOver] = useState(false);
+      const [importingPng, setImportingPng] = useState(false);
+      const pngInputRef = useRef(null);
+      const dragDepthRef = useRef(0);
       const [presetId, setPresetId] = useState(initialDraft.presetId || snap.activePresetId || 'none');
       const [applyStylePreset, setApplyStylePreset] = useState(
         typeof initialDraft.applyStylePreset === 'boolean' ? initialDraft.applyStylePreset : snap.applyStylePreset !== false
@@ -3032,6 +3613,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           setPrompt(initialDraft.prompt || '');
           setNegativePrompt(initialDraft.negativePrompt || '');
           setCharacters(Array.isArray(initialDraft.characters) ? initialDraft.characters : []);
+          setImg2img(initialDraft.img2img || null);
+          setPreciseRefs(initialDraft.preciseRefs || []);
           setShowChars(Array.isArray(initialDraft.characters) && initialDraft.characters.length > 0);
           setPresetId(initialDraft.presetId || snap.activePresetId || 'none');
           setApplyStylePreset(
@@ -3062,8 +3645,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       useEffect(() => {
         if (!snap.loaded || images.length === 0) return;
         const alive = new Set((snap.history || []).map((item) => item.id));
-        const filtered = images.filter((img) => !img?.id || alive.has(img.id));
-        if (filtered.length !== images.length) {
+        const byId = new Map(snap.history.map((img) => [img.id, img]));
+        const filtered = images.filter((img) => !img?.id || alive.has(img.id)).map((img) => byId.get(img.id) || img);
+        if (filtered.length !== images.length || filtered.some((img, i) => img !== images[i])) {
           setImages(filtered);
           // A removed selection falls back to the nearest available preview.
         }
@@ -3106,10 +3690,11 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           applyStylePreset,
           endpointId,
           params,
+          ...referenceMetadata(img2img, preciseRefs, params.model),
           cwd: initialDraft.cwd || '',
-          sessionId: initialDraft.sessionId || '',
+          sessionId: currentSessionId(initialDraft),
         });
-      }, [mode, isActive, draftId, title, prompt, negativePrompt, characters, presetId, applyStylePreset, endpointId, params]);
+      }, [mode, isActive, draftId, title, prompt, negativePrompt, characters, presetId, applyStylePreset, endpointId, params, img2img, preciseRefs]);
 
       useEffect(() => {
         if (!generating) {
@@ -3187,8 +3772,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         applyStylePreset,
         endpointId,
         params,
+        ...referenceMetadata(img2img, preciseRefs, params.model),
         cwd: initialDraft.cwd || '',
-        sessionId: initialDraft.sessionId || '',
+        sessionId: currentSessionId(initialDraft),
       });
 
       const handleSaveDraft = async () => {
@@ -3251,24 +3837,19 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               bus.setDraftLocal(serverDraftId, saved.draft, saved.images || []);
             }
           }
+          const generationRefs = await prepareGenerationReferences({ img2img, preciseRefs, params: effectiveParams }, controller.signal);
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
           await runGenerationQueue(taskList, snap.maxConcurrency ?? 5, controller.signal, async (task) => {
             try {
               setGenerationTasks((prev) => prev.map((x) => x.id === task.id ? { ...x, status: 'running' } : x));
               const res = await apiPost('/generate', {
                 draftId: serverDraftId, title, prompt, negativePrompt, characters,
-                presetId, applyStylePreset, endpointId, params: effectiveParams,
-                cwd: initialDraft.cwd || '', sessionId: initialDraft.sessionId || '',
+                presetId, applyStylePreset, endpointId, ...generationRefs,
+                cwd: initialDraft.cwd || '', sessionId: currentSessionId(initialDraft),
               }, controller.signal);
-              const created = res.images || (res.image ? [res.image] : []);
-              const state = bus.getSnapshot();
+              const created = bus.recordGeneration(res, serverDraftId, { ...buildDraftPayload(), id: serverDraftId });
               const createdIds = new Set(created.map((x) => x.id));
-              bus.update({ history: [...created, ...(state.history || []).filter((x) => !createdIds.has(x.id))] });
-              if (res.draft) {
-                // Concurrent responses may carry older history snapshots; retain every completed image.
-                const merged = new Map((state.draftImages[serverDraftId] || []).map((img) => [img.id, img]));
-                for (const img of [...(res.draftImages || []), ...created]) merged.set(img.id, img);
-                bus.setDraftLocal(serverDraftId, res.draft, [...merged.values()].sort((a, b) => b.createdAt - a.createdAt));
-              }
+              void bus.fetchBalance(endpointId, true);
               if (epoch === draftEpochRef.current) {
                 setImages((prev) => [...created, ...prev.filter((x) => !createdIds.has(x.id))]);
                 setGenerationTasks((prev) => prev.filter((x) => x.id !== task.id));
@@ -3301,6 +3882,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           batchRunningRef.current = false;
           setGenerating(false);
           void bus.refreshState(true);
+          void bus.fetchBalance(endpointId, true);
         }
       };
 
@@ -3361,7 +3943,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         const targetId = activeImage.id;
         setDeletingImage(true);
         try {
-          await apiPost('/gallery/delete', { id: targetId, deleteFile: false });
+          await apiPost('/gallery/delete', { id: targetId, deleteFile: bus?.getSnapshot().deleteFile ?? false });
           bus.removeImageLocal(targetId);
           setImages((prev) => prev.filter((x) => x.id !== targetId));
           setSelectedPreviewId((id) => id === targetId ? null : id);
@@ -3434,6 +4016,9 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                     `Seed ${activeImage.seed} · ${activeImage.params?.width || ''}×${activeImage.params?.height || ''} · ${Math.round((activeImage.durationMs || 0) / 100) / 10}s`
                   ),
                   h('div', { className: 'nais-row', style: { gap: '5px' } },
+                    h(StarButton, { bus, item: activeImage, t, onError: setErrorMsg }),
+                    h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void bus.addReferenceToStudio(activeImage, 'img2img').catch((err) => setErrorMsg(String(err?.message || err))) }, t('refs.asImg2img')),
+                    h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void bus.addReferenceToStudio(activeImage, 'precise').catch((err) => setErrorMsg(String(err?.message || err))) }, t('refs.asPrecise')),
                     (currentPreset && currentPreset.id !== 'none') || (activeImage.presetId && activeImage.presetId !== 'none')
                       ? h('button', {
                           type: 'button',
@@ -3485,8 +4070,47 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         );
       };
 
+      const importPng = async (file) => {
+        if (!file || importingPng || generating) return;
+        if (file.type !== 'image/png' && !/\.png$/i.test(file.name)) { setErrorMsg(t('png.onlyPng')); return; }
+        const epoch = draftEpochRef.current;
+        setImportingPng(true); setErrorMsg('');
+        try {
+          const result = await apiPost('/parse-png', { dataUrl: await readImageFile(file) });
+          if (epoch !== draftEpochRef.current) return;
+          const imported = result.draft || {};
+          dirtyRef.current = true;
+          setPrompt(imported.prompt || ''); setNegativePrompt(imported.negativePrompt || '');
+          setCharacters(Array.isArray(imported.characters) ? imported.characters : []);
+          setShowChars(Boolean(imported.characters?.length)); setShowNeg(Boolean(imported.negativePrompt));
+          if (imported.title) setTitle(imported.title);
+          const keys = ['width', 'height', 'steps', 'scale', 'cfgRescale', 'sampler', 'noiseSchedule', 'seed', 'ucPreset', 'qualityToggle', 'varietyPlus', 'useCoords', 'model'];
+          const patch = Object.fromEntries(keys.filter((key) => imported.params?.[key] !== undefined).map((key) => [key, key === 'model' ? normalizeModelId(imported.params[key]) : imported.params[key]]));
+          patchParams(patch, false);
+          setNoticeMsg(`${t('png.imported')} (Seed ${imported.params?.seed ?? 0})`);
+        } catch (err) { if (epoch === draftEpochRef.current) setErrorMsg(String(err?.message || err)); }
+        finally { setImportingPng(false); }
+      };
+      const isPngDrag = (e) => Array.from(e.dataTransfer.items || []).some((item) => item.kind === 'file' && (!item.type || item.type === 'image/png'));
+      const cost = estimateGenerationCost(params, snap.balanceByEndpoint[endpointId], preciseRefs, batchCount, img2img);
+      const balance = snap.balanceByEndpoint[endpointId];
+      const quoteCost = (balance?.isQuoteOnly || balance?.isRelayVirtual) && balance.unitCost != null;
+      const costTitle = [
+        quoteCost ? t('cost.quoteHint') : '',
+        `${t('cost.base')}: ${cost.base}`,
+        cost.pixels > 1048576 ? t('cost.size') : '', cost.steps > 28 ? t('cost.steps') : '',
+        cost.refCount ? `${t('cost.refs')}${cost.refCount}` : '', `${t('cost.batch')}${batchCount}`,
+        balance?.tier == null ? t('cost.unknownTier') : '',
+      ].filter(Boolean).join(' · ');
+
       // Controls Column
-      const controlsContent = h('div', { className: 'nais-studio-controls' },
+      const controlsContent = h('div', { className: `nais-studio-controls${dragOver ? ' nais-drop-active' : ''}`,
+        onDragEnter: (e) => { if (isPngDrag(e)) { e.preventDefault(); dragDepthRef.current++; setDragOver(true); } },
+        onDragOver: (e) => { if (isPngDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setDragOver(true); } },
+        onDragLeave: () => { dragDepthRef.current = Math.max(0, dragDepthRef.current - 1); if (!dragDepthRef.current) setDragOver(false); },
+        onDrop: (e) => { if (!e.dataTransfer.files?.length) return; e.preventDefault(); dragDepthRef.current = 0; setDragOver(false); const file = Array.from(e.dataTransfer.files).find((f) => f.type === 'image/png' || /\.png$/i.test(f.name)); if (file) void importPng(file); else setErrorMsg(t('png.onlyPng')); },
+      },
+        dragOver ? h('div', { className: 'nais-info-strip', role: 'status' }, t('png.drop')) : null,
         // Sidebar title + endpoint row
         mode === 'sidebar'
           ? h('div', { className: 'nais-row-between' },
@@ -3504,9 +4128,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 title: t('card.endpointLabel'),
                 'aria-label': t('card.endpointLabel'),
                 onChange: (e) => changeEndpoint(e.target.value),
-              }, snap.endpoints.map((ep) => h('option', { key: ep.id, value: ep.id }, ep.name)))
+              }, snap.endpoints.map((ep) => h('option', { key: ep.id, value: ep.id }, ep.name))),
+              h(BalancePill, { bus, endpointId, t })
             )
-          : null,
+          : h(BalancePill, { bus, endpointId, t }),
 
         // Missing token warning banner
         missingToken
@@ -3579,9 +4204,13 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 t('card.promptLabel'),
                 h('span', { className: 'nais-sublabel' }, t('card.promptSub'))
               ),
-              h('span', { className: 'nais-muted', style: { fontVariantNumeric: 'tabular-nums' } }, `${prompt.length} ${t('card.charsCount')}`)
+              h('div', { className: 'nais-row' },
+                h('span', { className: 'nais-muted', style: { fontVariantNumeric: 'tabular-nums' } }, `${prompt.length} ${t('card.charsCount')}`),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: importingPng || generating, onClick: () => pngInputRef.current?.click() }, importingPng ? h('span', { className: 'nais-refresh-spin' }, h(RefreshIcon, { size: 12 })) : null, t('png.import')),
+                h('input', { type: 'file', accept: 'image/png', ref: pngInputRef, style: { display: 'none' }, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importPng(file); } })
+              )
             ),
-            h('textarea', {
+            h(HighlightedTextarea, {
               className: 'nais-textarea',
               value: prompt,
               placeholder: t('card.promptPlaceholder'),
@@ -3600,6 +4229,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               }, h(UsersIcon, { size: 13 }), `${showChars ? '▾' : '▸'} ${t('card.charsTitle')} (${characters.length})`),
               h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: addChar }, h(PlusIcon, { size: 12 }), t('card.addChar'))
             ),
+            characters.length > 0 ? h(CharacterCoordBoard, { characters, params, updateChar, patchParams, t }) : null,
             showChars && characters.length > 0
               ? h('div', { className: 'nais-section' },
                   characters.map((ch, idx) => h('div', { key: ch.id || idx, className: 'nais-char-box' },
@@ -3654,7 +4284,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                         }, t('card.remove'))
                       )
                     ),
-                    h('textarea', {
+                    h(HighlightedTextarea, {
                       className: 'nais-textarea nais-compact',
                       value: ch.prompt || '',
                       placeholder: t('card.charPosPlaceholder'),
@@ -3687,7 +4317,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               )
             ),
             showNeg
-              ? h('textarea', {
+              ? h(HighlightedTextarea, {
                   className: 'nais-textarea nais-compact',
                   disabled: isV5Medium,
                   value: negativePrompt,
@@ -3697,6 +4327,11 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               : null
           )
         ),
+
+        h(ReferencePanel, { bus, t, img2img, preciseRefs, params, patchParams, onError: setErrorMsg,
+          onImg2img: (next) => { dirtyRef.current = true; setImg2img(next); },
+          onPreciseRefs: (next) => { dirtyRef.current = true; setPreciseRefs(next); },
+        }),
 
         // Panel 3: Model, Resolution Dropdown & Advanced Parameters
         h('div', { className: 'nais-panel' },
@@ -3919,6 +4554,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               disabled: generating || saving,
               onClick: () => void handleGenerate(),
             }, h(SparklesIcon, { size: 13 }), generating ? `${t('card.generating')} (${elapsedSec}s)…` : t('card.generate')),
+            h('span', { className: `nais-badge ${!quoteCost && cost.totalAnlas === 0 ? 'nais-badge-ok' : 'nais-badge-warn'}`, title: costTitle, 'aria-live': 'polite' }, quoteCost ? `${t('cost.estimate')} ~${Number(balance.unitCost) * batchCount} ${t('balance.credits')}` : cost.totalAnlas === 0 ? '0 Anlas' : `${t('cost.estimate')} ~${cost.totalAnlas} Anlas`),
             h('div', { className: 'nais-row', style: { gap: '4px' } },
               h('select', {
                 className: 'nais-select nais-select-inline',
@@ -4283,6 +4919,14 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         const snap = useStudioBus(bus);
         const items = props.inlineItems || selectTailItems(turnData, snap.drafts);
         const [lightboxImg, setLightboxImg] = useState(null);
+        const [selectedImages, setSelectedImages] = useState({});
+        const [now, setNow] = useState(Date.now());
+        const hasRunning = items.some((item) => snap.inlineTasks[item.draftId || item.callId]?.status === 'running');
+        useEffect(() => {
+          if (!hasRunning) return;
+          const timer = setInterval(() => setNow(Date.now()), 500);
+          return () => clearInterval(timer);
+        }, [hasRunning]);
 
         const missingIdsKey = items
           .filter((item) => item.hasServerDraft && item.draftId && !snap.drafts[item.draftId])
@@ -4300,16 +4944,30 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
         return h('div', { className: props.inlineItems ? 'nais-tail-wrap nais-inline' : 'nais-tail-wrap' },
           items.map((item) => {
-            const serverDraft = item.hasServerDraft ? snap.drafts[item.draftId] : null;
-            const serverImages = item.hasServerDraft ? (snap.draftImages[item.draftId] || []) : [];
-            const effectiveDraft = serverDraft || item.fallbackDraft;
-            const latestImg = serverImages[0] || null;
+            const key = item.draftId || item.callId;
+            const serverDraft = snap.drafts[key];
+            const serverImages = snap.draftImages[key] || [];
+            const effectiveDraft = serverDraft || item.fallbackDraft || {};
+            const latestImg = serverImages.find((img) => img.id === selectedImages[key]) || serverImages[0] || null;
+            const selectedIndex = latestImg ? serverImages.findIndex((img) => img.id === latestImg.id) : 0;
+            const task = snap.inlineTasks[key];
+            const running = task?.status === 'running';
+            const elapsed = running ? Math.max(0, Math.floor((now - task.startedAt) / 1000)) : 0;
+            const actions = h('div', { className: 'nais-tail-actions' },
+              h('button', { type: 'button', className: 'nais-btn nais-btn-primary nais-btn-sm', disabled: running || !snap.loaded,
+                onClick: () => void bus.generateInline(item, effectiveDraft),
+              }, running ? h('span', { className: 'nais-spinner', style: { width: '12px', height: '12px', borderWidth: '2px' } }) : h(SparklesIcon, { size: 12 }),
+                running ? `${t('card.generating')} · ${elapsed}s` : t(serverImages.length ? 'card.regenerate' : 'card.generate')),
+              running ? h('button', { type: 'button', className: 'nais-btn nais-btn-danger nais-btn-sm', onClick: () => task.abortController?.abort() }, t('card.cancel')) : null,
+              h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => openSidebar(effectiveDraft, 'studio', serverImages) }, h(SidebarOpenIcon, { size: 12 }), t('card.openSidebar')),
+              h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => openFullStudio(effectiveDraft, 'studio', serverImages) }, h(StudioIcon, { size: 12 }), t('card.openFullStudio'))
+            );
             const titleText = effectiveDraft.title || t('card.defaultTitle');
             const presetName = snap.presets.find((p) => p.id === effectiveDraft.presetId)?.name || '';
             const subParts = [];
             if (latestImg) {
               subParts.push(`${t('card.generatedCount')} ${serverImages.length} PNG`);
-              if (latestImg.seed) subParts.push(`Seed ${latestImg.seed}`);
+              if (latestImg.seed != null) subParts.push(`Seed ${latestImg.seed}`);
               if (latestImg.params?.width && latestImg.params?.height) {
                 subParts.push(`${latestImg.params.width}×${latestImg.params.height}`);
               }
@@ -4324,7 +4982,23 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
             }
             if (presetName) subParts.push(presetName);
 
-            return h('div', { key: item.draftId || item.callId, className: 'nais-tail-card' },
+            if (serverImages.length || running) return h('div', { key, className: 'nais-medium-card' },
+              h('div', { className: 'nais-medium-stage' },
+                latestImg ? h('button', { type: 'button', className: 'nais-img-btn', 'aria-label': t('card.zoomImage'), onClick: () => setLightboxImg({ items: serverImages, index: selectedIndex }) }, h('img', { src: latestImg.url, alt: titleText, loading: 'lazy' })) : null,
+                latestImg ? h('span', { className: 'nais-badge nais-medium-counter' }, `${selectedIndex + 1} / ${serverImages.length}`) : null,
+                latestImg ? h(StarButton, { bus, item: latestImg, t, overlay: true, onError: (error) => bus.update({ inlineTasks: { ...bus.getSnapshot().inlineTasks, [key]: { ...bus.getSnapshot().inlineTasks[key], error } } }) }) : null,
+                running ? h('div', { className: 'nais-generating-overlay', style: { position: latestImg ? 'absolute' : 'relative' }, role: 'status' }, h('div', { className: 'nais-spinner' }), `${t('card.generating')} · ${elapsed}s`) : null
+              ),
+              serverImages.length > 1 ? h('div', { className: 'nais-thumbs', style: { padding: '8px' } }, serverImages.map((img) => h('button', { key: img.id, type: 'button', className: 'nais-thumb', 'data-active': latestImg.id === img.id, onClick: () => setSelectedImages((prev) => ({ ...prev, [key]: img.id })), 'aria-label': `Seed ${img.seed}` }, h('img', { src: img.url, alt: img.title || titleText, loading: 'lazy' })))) : null,
+              h('div', { className: 'nais-medium-footer' },
+                h('div', { className: 'nais-tail-title' }, titleText),
+                h('div', { className: 'nais-muted' }, latestImg ? `Seed ${latestImg.seed} · ${latestImg.params?.width || effectiveDraft.params?.width}×${latestImg.params?.height || effectiveDraft.params?.height}${presetName ? ` · ${presetName}` : ''}` : subParts.join(' · ')),
+                task?.error ? h('div', { className: 'nais-error', role: 'alert' }, task.error) : null,
+                actions
+              )
+            );
+            return h('div', { key: item.draftId || item.callId, className: 'nais-tail-card', style: { flexWrap: 'wrap' } },
+              task?.error ? h('div', { className: 'nais-error', role: 'alert', style: { width: '100%' } }, task.error) : null,
               h('div', { className: 'nais-tail-left' },
                 latestImg
                   ? h('button', {
@@ -4340,18 +5014,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                   h('div', { className: 'nais-tail-sub' }, subParts.join(' · '))
                 )
               ),
-              h('div', { className: 'nais-tail-actions' },
-                h('button', {
-                  type: 'button',
-                  className: 'nais-btn nais-btn-primary nais-btn-sm',
-                  onClick: () => openSidebar(effectiveDraft, 'studio', serverImages),
-                }, h(SidebarOpenIcon, { size: 12 }), t('card.openSidebar')),
-                h('button', {
-                  type: 'button',
-                  className: 'nais-btn nais-btn-sm',
-                  onClick: () => openFullStudio(effectiveDraft, 'studio', serverImages),
-                }, h(StudioIcon, { size: 12 }), t('card.openFullStudio'))
-              )
+              actions
             );
           }),
           h(Lightbox, { image: lightboxImg, onClose: () => setLightboxImg(null), t, bus })
@@ -4917,6 +5580,36 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       const [confirmDeleteId, setConfirmDeleteId] = useState('');
       const [error, setError] = useState('');
       const copyTimerRef = useRef(null);
+      const [search, setSearch] = useState('');
+      const [styleFilter, setStyleFilter] = useState('');
+      const [starOnly, setStarOnly] = useState(false);
+      const [sessionOnly, setSessionOnly] = useState(false);
+      const [visibleCount, setVisibleCount] = useState(60);
+      const [cleanConfirm, setCleanConfirm] = useState('');
+      const [cleaning, setCleaning] = useState(false);
+      const sessionId = currentSessionId(snap.sidebarDraft);
+      const filtered = useMemo(() => {
+        const query = search.trim().toLowerCase();
+        return (snap.history || []).filter((item) => (!starOnly || item.starred) && (!sessionOnly || (sessionId && item.sessionId === sessionId)) && (!styleFilter || item.presetId === styleFilter) && (!query || [item.title, item.fileName, item.prompt, item.finalPrompt, item.negativePrompt, item.seed, ...(item.characters || []).map((ch) => ch.prompt)].join(' ').toLowerCase().includes(query)));
+      }, [snap.history, search, styleFilter, starOnly, sessionOnly, sessionId]);
+      const unstarred = (snap.history || []).filter((item) => !item.starred && (!sessionOnly || (sessionId && item.sessionId === sessionId)));
+      const cleanKey = JSON.stringify([unstarred.map((x) => x.id), snap.deleteFile, sessionOnly, sessionId]);
+      useEffect(() => { setVisibleCount(60); }, [search, styleFilter, starOnly, sessionOnly, sessionId]);
+      const runAction = async (action) => { setError(''); try { await action(); } catch (err) { setError(String(err?.message || err)); } };
+      const handleClean = async () => {
+        if (cleanConfirm !== cleanKey) { setCleanConfirm(cleanKey); return; }
+        const ids = unstarred.map((item) => item.id);
+        setCleanConfirm(''); setCleaning(true);
+        await runAction(async () => {
+          const result = await apiPost('/gallery/clear-unstarred', { deleteFile: bus?.getSnapshot().deleteFile ?? false, ...(sessionOnly ? { sessionId } : {}) });
+          // Remove from every preview store as well as gallery; use server IDs if supplied.
+          const remaining = new Set((result.history || []).map((item) => item.id));
+          ids.filter((id) => !remaining.has(id)).forEach((id) => bus.removeImageLocal(id));
+          if (result.history) bus.update({ history: result.history });
+          else await bus.refreshState(true);
+        });
+        setCleaning(false);
+      };
 
       useEffect(() => {
         bus.refreshIfStale(500);
@@ -4941,16 +5634,20 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         }, h(RefreshIcon, { size: 12 }), snap.loading ? t('gallery.refreshing') : t('gallery.refresh'))
       );
 
-      if (!snap.history || snap.history.length === 0) {
-        return h('div', { className: 'nais-section', style: { gap: '10px' } },
-          headerBar,
-          error ? h('div', { className: 'nais-error', role: 'alert' }, error) : null,
-          h('div', { className: 'nais-canvas-empty' },
-            h('div', { className: 'nais-canvas-empty-icon' }, h(GalleryIcon, { size: 20 })),
-            h('div', { className: 'nais-muted', style: { maxWidth: '260px' } }, t('gallery.empty'))
-          )
-        );
-      }
+      const toolbar = h('div', { className: 'nais-panel' },
+        h('div', { className: 'nais-row' },
+          h('input', { type: 'search', className: 'nais-input', style: { flex: '1 1 180px' }, value: search, placeholder: t('gallery.search'), 'aria-label': t('gallery.search'), onChange: (e) => setSearch(e.target.value) }),
+          h('select', { className: 'nais-select nais-select-inline', value: styleFilter, 'aria-label': t('gallery.allStyles'), onChange: (e) => setStyleFilter(e.target.value) },
+            h('option', { value: '' }, t('gallery.allStyles')), snap.presets.map((p) => h('option', { key: p.id, value: p.id }, p.name))),
+          h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void runAction(() => apiPost('/open-folder', {})) }, t('gallery.openFolder'))
+        ),
+        h('div', { className: 'nais-row' },
+          h('button', { type: 'button', className: 'nais-pill', 'data-active': starOnly, 'aria-pressed': starOnly, onClick: () => setStarOnly((v) => !v) }, t('gallery.starOnly')),
+          h('button', { type: 'button', className: 'nais-pill', 'data-active': sessionOnly, 'aria-pressed': sessionOnly, disabled: !sessionId, title: !sessionId ? t('gallery.noSession') : sessionId, onClick: () => setSessionOnly((v) => !v) }, t('gallery.sessionOnly')),
+          h(ToggleSwitch, { checked: snap.deleteFile, onChange: bus.setDeleteFile, label: t('gallery.deleteFile') }),
+          h('button', { type: 'button', className: 'nais-btn nais-btn-sm nais-btn-danger', disabled: !unstarred.length || cleaning, onClick: () => void handleClean(), onBlur: () => setCleanConfirm('') }, `${t(cleanConfirm === cleanKey ? 'gallery.cleanConfirm' : 'gallery.clean')} (${unstarred.length})`)
+        )
+      );
 
       const handleDelete = async (id) => {
         if (confirmDeleteId !== id) {
@@ -4960,8 +5657,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         setConfirmDeleteId('');
         setError('');
         try {
-          await apiPost('/gallery/delete', { id, deleteFile: false });
-          await bus.refreshState(true);
+          await apiPost('/gallery/delete', { id, deleteFile: bus?.getSnapshot().deleteFile ?? false });
+          bus.removeImageLocal(id);
         } catch (err) {
           setError(err instanceof Error ? err.message : String(err));
         }
@@ -4980,17 +5677,21 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
       return h('div', { className: 'nais-section', style: { gap: '10px' } },
         headerBar,
+        toolbar,
         error ? h('div', { className: 'nais-error', role: 'alert' }, error) : null,
+        !filtered.length ? h('div', { className: 'nais-muted' }, t(snap.history.length ? 'gallery.noMatches' : 'gallery.empty')) : null,
         h('div', { className: 'nais-gallery-grid' },
-          snap.history.map((item, idx) => h('div', { key: item.id, className: 'nais-gallery-card' },
+          filtered.slice(0, visibleCount).map((item, idx) => h('div', { key: item.id, className: 'nais-gallery-card' },
+            h('div', { className: 'nais-gallery-preview' },
+            h(StarButton, { bus, item, t, overlay: true, onError: setError }),
             h('button', {
               type: 'button',
               className: 'nais-img-btn nais-gallery-img-wrap',
               'aria-label': t('card.zoomImage'),
-              onClick: () => onOpenLightbox({ items: snap.history, index: idx }),
+              onClick: () => onOpenLightbox({ items: filtered, index: idx }),
             },
               h('img', { src: item.url, alt: item.title || item.fileName || 'Image', loading: 'lazy' })
-            ),
+            )),
             h('div', { className: 'nais-gallery-meta' },
               h('div', { style: { fontWeight: 600, fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
                 item.title || item.fileName || item.id
@@ -5007,6 +5708,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                   className: 'nais-btn nais-btn-sm',
                   onClick: () => onLoadToStudio(item),
                 }, t('gallery.loadToStudio')),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void runAction(() => bus.addReferenceToStudio(item, 'img2img')) }, t('refs.asImg2img')),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void runAction(() => bus.addReferenceToStudio(item, 'precise')) }, t('refs.asPrecise')),
                 h('button', {
                   type: 'button',
                   className: 'nais-btn nais-btn-sm',
@@ -5021,7 +5724,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               )
             )
           ))
-        )
+        ),
+        filtered.length > visibleCount ? h('button', { type: 'button', className: 'nais-btn', onClick: () => setVisibleCount((n) => n + 60) }, `${t('gallery.more')} ${filtered.length - visibleCount} ${t('gallery.remainingUnit')}`) : null
       );
     }
 
@@ -5395,6 +6099,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       const fingerprint = JSON.stringify([
         draft.id, draft.title, draft.prompt, draft.negativePrompt, draft.characters,
         draft.presetId, draft.applyStylePreset, draft.endpointId, draft.params,
+        draft.img2img, draft.preciseRefs, draft.sessionId,
       ]);
       const previous = entries.get(key);
       // A stale navigation to the temporary ID must never undo its successful save.
