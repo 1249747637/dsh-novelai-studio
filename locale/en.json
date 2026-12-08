@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "NovelAI studio",
+    "description": "Generate NovelAI images from the left-sidebar NovelAI Studio page, right-sidebar panel, or inline assistant cards. Edit scene, multi-character, and negative prompts in place, switch fixed-prompt style presets with cover previews, tune NAI V5/V4.5 parameters, and switch between the official NovelAI API and custom third-party compatible endpoints. Open from the left sidebar entry or the right-sidebar guide; ask the assistant to draw in any conversation to create an interactive card. Generated PNGs are saved locally and API tokens are stored in the local credentials store; disabling the plugin removes the panel and tools while keeping saved presets and images."
+  }
+}

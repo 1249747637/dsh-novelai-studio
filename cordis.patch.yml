@@ -1,0 +1,4 @@
+- insert:
+    - id: novelai-studio
+      name: '@local/novelai-studio'
+      config: {}

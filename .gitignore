@@ -1,0 +1,17 @@
+node_modules/
+*.bak*
+*.tmp
+*.tgz
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.key
+*.pem
+state.json
+state.json.*
+.credentials*
+novelai-outputs/
+outputs/
+preset-covers/
