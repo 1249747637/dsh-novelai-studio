@@ -5381,10 +5381,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
             if (serverImages.length || running) return h('div', { key, className: 'nais-medium-card' },
               h('div', { className: 'nais-medium-stage' },
-                latestImg && serverImages.length > 1 ? h(React.Fragment, null,
-                  h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-prev', title: t('common.prev'), 'aria-label': t('common.prev'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex - 1 + serverImages.length) % serverImages.length].id })); } }),
-                  h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-next', title: t('common.next'), 'aria-label': t('common.next'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex + 1) % serverImages.length].id })); } })
-                ) : null,
+                latestImg && serverImages.length > 1 ? h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-prev', title: t('common.prev'), 'aria-label': t('common.prev'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex - 1 + serverImages.length) % serverImages.length].id })); } }) : null,
+                latestImg && serverImages.length > 1 ? h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-next', title: t('common.next'), 'aria-label': t('common.next'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex + 1) % serverImages.length].id })); } }) : null,
                 latestImg ? h('button', { type: 'button', className: 'nais-img-btn', 'aria-label': t('card.zoomImage'), onClick: () => setLightboxImg({ items: serverImages, index: selectedIndex }) }, h('img', { src: latestImg.url, alt: titleText, loading: 'lazy' })) : null,
                 serverImages.length > 1 ? h('span', { className: 'nais-badge nais-medium-counter' }, `${selectedIndex + 1} / ${serverImages.length}`) : null,
                 latestImg ? h(StarButton, { bus, item: latestImg, t, overlay: true, onError: (error) => bus.update({ inlineTasks: { ...bus.getSnapshot().inlineTasks, [key]: { ...bus.getSnapshot().inlineTasks[key], error } } }) }) : null,
