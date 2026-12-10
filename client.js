@@ -166,7 +166,8 @@ window.__ModuleLoader__.load({
         'card.styleSuffix': '后置',
         'card.styleNeg': '反向追加',
         'card.noExtraStyle': '当前为纯手写模式，不追加固定画风词。',
-        'card.newBlank': '新建草稿',
+        'card.newBlank': '清空',
+        'card.privacyBlur': '隐私遮罩',
         'presets.title': '画风预设库',
         'presets.subtitle': '配置可复用的固定正面/反向提示词与推荐参数，画图时一键切换',
         'presets.add': '新建画风',
@@ -429,7 +430,8 @@ window.__ModuleLoader__.load({
         'card.styleSuffix': 'Suffix',
         'card.styleNeg': 'Neg',
         'card.noExtraStyle': 'Raw prompt mode — no fixed style tags appended.',
-        'card.newBlank': 'New draft',
+        'card.newBlank': 'Clear',
+        'card.privacyBlur': 'Privacy blur',
         'presets.title': 'Style Presets',
         'presets.subtitle': 'Reusable fixed positive/negative tags and optional parameter overrides',
         'presets.add': 'New style',
@@ -848,6 +850,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   background: var(--dsw-alias-bg-base);
   flex-wrap: wrap;
 }
+.nais-sidebar-top > .nais-row { margin-left: auto; }
 .nais-segmented {
   display: inline-flex;
   align-items: center;
@@ -1739,7 +1742,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.24s ease;
+  transition: filter 0.18s ease, transform 0.24s ease;
 }
 .nais-gallery-card:hover .nais-gallery-img-wrap img {
   transform: scale(1.03);
@@ -1794,7 +1797,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   border-radius: 10px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   transform-origin: center center;
-  transition: transform 0.08s ease-out;
+  transition: transform 0.08s ease-out, filter 0.18s ease;
   will-change: transform;
   -webkit-user-drag: none;
 }
@@ -1976,9 +1979,59 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   overflow-y: auto;
 }
 
+/* --- Privacy Blur --- */
+.nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img {
+  transition: filter 0.18s ease;
+}
+.nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img {
+  transition: filter 0.16s ease;
+}
+html[data-nais-privacy="true"] .nais-preview-stage .nais-preview-img,
+[data-privacy="true"] .nais-preview-stage .nais-preview-img { filter: blur(24px); }
+html[data-nais-privacy="true"] .nais-medium-stage img,
+[data-privacy="true"] .nais-medium-stage img { filter: blur(22px); }
+html[data-nais-privacy="true"] .nais-gallery-preview img,
+[data-privacy="true"] .nais-gallery-preview img { filter: blur(20px); }
+html[data-nais-privacy="true"] .nais-preset-cover-btn img,
+[data-privacy="true"] .nais-preset-cover-btn img { filter: blur(16px); }
+html[data-nais-privacy="true"] .nais-lightbox-stage .nais-lightbox-img,
+[data-privacy="true"] .nais-lightbox-stage .nais-lightbox-img { filter: blur(28px); }
+html[data-nais-privacy="true"] .nais-thumb img,
+html[data-nais-privacy="true"] .nais-tail-thumb img,
+html[data-nais-privacy="true"] .nais-ref-thumb,
+html[data-nais-privacy="true"] .nais-ref-picker img,
+[data-privacy="true"] .nais-thumb img,
+[data-privacy="true"] .nais-tail-thumb img,
+[data-privacy="true"] .nais-ref-thumb,
+[data-privacy="true"] .nais-ref-picker img { filter: blur(10px); }
+
+/* Touch-only devices can emulate sticky :hover on tap; keep the blur in that case. */
+@media (hover: hover) {
+  html[data-nais-privacy="true"] .nais-preview-stage:hover .nais-preview-img,
+  html[data-nais-privacy="true"] .nais-medium-stage:hover img,
+  html[data-nais-privacy="true"] .nais-gallery-preview:hover img,
+  html[data-nais-privacy="true"] .nais-preset-cover-btn:hover img,
+  html[data-nais-privacy="true"] .nais-lightbox-stage:hover .nais-lightbox-img,
+  html[data-nais-privacy="true"] .nais-thumb:hover img,
+  html[data-nais-privacy="true"] .nais-tail-thumb:hover img,
+  html[data-nais-privacy="true"] .nais-ref-thumb:hover,
+  html[data-nais-privacy="true"] .nais-ref-picker .nais-img-btn:hover img,
+  [data-privacy="true"] .nais-preview-stage:hover .nais-preview-img,
+  [data-privacy="true"] .nais-medium-stage:hover img,
+  [data-privacy="true"] .nais-gallery-preview:hover img,
+  [data-privacy="true"] .nais-preset-cover-btn:hover img,
+  [data-privacy="true"] .nais-lightbox-stage:hover .nais-lightbox-img,
+  [data-privacy="true"] .nais-thumb:hover img,
+  [data-privacy="true"] .nais-tail-thumb:hover img,
+  [data-privacy="true"] .nais-ref-thumb:hover,
+  [data-privacy="true"] .nais-ref-picker .nais-img-btn:hover img { filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nais-spinner { animation: none; }
-  .nais-btn, .nais-pill, .nais-switch, .nais-switch-thumb, .nais-gallery-card, .nais-gallery-img-wrap img, .nais-thumb {
+  .nais-btn, .nais-pill, .nais-switch, .nais-switch-thumb, .nais-gallery-card, .nais-gallery-img-wrap img, .nais-thumb,
+  .nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img, .nais-lightbox-img,
+  .nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img {
     transition: none;
   }
 }
@@ -2650,6 +2703,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       };
       const cachedConfig = readStorageJson(LS_CONFIG_KEY);
       const cachedSidebar = readStorageJson(LS_SIDEBAR_KEY);
+      let privacyBlur = Boolean(cachedConfig?.privacyBlur);
+      if (cachedConfig?.privacyBlur == null) {
+        try { privacyBlur = window.localStorage.getItem('dsh.novelai-studio.v1.privacyBlur') === 'true'; } catch {}
+      }
 
       let snapshot = {
         loaded: false,
@@ -2659,6 +2716,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         activePresetId: typeof cachedConfig?.activePresetId === 'string' && cachedConfig.activePresetId ? cachedConfig.activePresetId : 'anime-luminous',
         applyStylePreset: typeof cachedConfig?.applyStylePreset === 'boolean' ? cachedConfig.applyStylePreset : true,
         showStylePrompt: typeof cachedConfig?.showStylePrompt === 'boolean' ? cachedConfig.showStylePrompt : false,
+        privacyBlur,
         outputDir: '',
         maxConcurrency: normalizeMaxConcurrency(cachedConfig?.maxConcurrency),
         defaultOutputDir: '',
@@ -2711,6 +2769,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           activePresetId: st.activePresetId,
           applyStylePreset: st.applyStylePreset,
           showStylePrompt: Boolean(st.showStylePrompt),
+          privacyBlur: Boolean(st.privacyBlur),
           waifu2xNoise: st.waifu2xNoise,
           maxConcurrency: normalizeMaxConcurrency(st.maxConcurrency),
           defaults: { ...st.defaults, seed: 0 },
@@ -2721,6 +2780,15 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         const next = Boolean(visible);
         snapshot = { ...snapshot, showStylePrompt: next };
         saveConfigCache(snapshot);
+        emit();
+      }
+
+      function setPrivacyBlur(enabled) {
+        snapshot = { ...snapshot, privacyBlur: Boolean(enabled) };
+        saveConfigCache(snapshot);
+        if (typeof document !== 'undefined') {
+          document.documentElement.dataset.naisPrivacy = snapshot.privacyBlur ? 'true' : 'false';
+        }
         emit();
       }
 
@@ -3175,6 +3243,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         syncSidebarDraftQuiet,
         rememberConfig,
         setShowStylePrompt,
+        setPrivacyBlur,
         update,
         dispose,
       };
@@ -3228,7 +3297,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       } finally { bitmap.close(); }
     }
 
-    function Lightbox({ image, onClose, t, bus = null }) {
+    function Lightbox({ image, onClose, t, bus = null, privacyBlur = false }) {
       const rootRef = useRef(null);
       const closeBtnRef = useRef(null);
       const prevFocusRef = useRef(null);
@@ -3512,6 +3581,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       return h('div', {
         ref: rootRef,
         className: 'nais-lightbox',
+        'data-privacy': privacyBlur ? 'true' : 'false',
         role: 'dialog',
         'aria-modal': true,
         'aria-label': t('common.lightboxLabel'),
@@ -5025,7 +5095,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           : null,
 
         !onOpenLightbox
-          ? h(Lightbox, { image: localLightbox, onClose: () => setLocalLightbox(null), t, bus })
+          ? h(Lightbox, { image: localLightbox, onClose: () => setLocalLightbox(null), t, bus, privacyBlur: snap.privacyBlur })
           : null
       );
     }
@@ -5335,7 +5405,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
         if (items.length === 0) return null;
 
-        return h('div', { className: props.inlineItems ? 'nais-tail-wrap nais-inline' : 'nais-tail-wrap' },
+        return h('div', {
+          className: props.inlineItems ? 'nais-tail-wrap nais-inline' : 'nais-tail-wrap',
+          'data-privacy': snap.privacyBlur ? 'true' : 'false',
+        },
           items.map((item) => {
             const key = item.draftId || item.callId;
             const serverDraft = snap.drafts[key];
@@ -5418,7 +5491,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               actions
             );
           }),
-          h(Lightbox, { image: lightboxImg, onClose: () => setLightboxImg(null), t, bus })
+          h(Lightbox, { image: lightboxImg, onClose: () => setLightboxImg(null), t, bus, privacyBlur: snap.privacyBlur })
         );
       };
     }
@@ -5441,7 +5514,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           return () => { active = false; };
         }, [draftId, Boolean(draft), attempt]);
         if (!draftId) return props.children;
-        if (!draft) return h('div', { className: 'nais-tail-wrap nais-inline', role: 'status' },
+        if (!draft) return h('div', { className: 'nais-tail-wrap nais-inline', 'data-privacy': snap.privacyBlur ? 'true' : 'false', role: 'status' },
           h('div', { className: 'nais-tail-card' },
             h('span', null, props.t(status === 'error' ? 'card.inlineUnavailable' : 'card.inlineLoading')),
             status === 'error' && h('button', {
@@ -6678,7 +6751,11 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           { id: 'settings', label: t('tabs.settings'), icon: PlugIcon, count: null },
         ];
 
-        return h('div', { className: 'nais-sidebar-root', 'data-main': isMainPage ? 'true' : 'false' },
+        return h('div', {
+          className: 'nais-sidebar-root',
+          'data-main': isMainPage ? 'true' : 'false',
+          'data-privacy': snap.privacyBlur ? 'true' : 'false',
+        },
           h('div', { className: 'nais-sidebar-top' },
             h('div', { className: 'nais-segmented', role: 'tablist' },
               navItems.map((item) => h('button', {
@@ -6695,13 +6772,16 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 item.count !== null ? h('span', { className: 'nais-tab-count' }, item.count) : null
               ))
             ),
-            activeTab === 'studio' && sidebarDraft.id
-              ? h('button', {
-                  type: 'button',
-                  className: 'nais-btn nais-btn-sm',
-                  onClick: () => bus.focusInSidebar({ ...blankDraft, id: `blank-${Date.now()}` }, 'studio'),
-                }, h(PlusIcon, { size: 12 }), t('card.newBlank'))
-              : null
+            h('div', { className: 'nais-row', style: { gap: '10px' } },
+              h(ToggleSwitch, { checked: Boolean(snap.privacyBlur), onChange: (v) => bus.setPrivacyBlur(v), label: t('card.privacyBlur') }),
+              activeTab === 'studio'
+                ? h('button', {
+                    type: 'button',
+                    className: 'nais-btn nais-btn-sm',
+                    onClick: () => bus.focusInSidebar({ ...blankDraft, id: `blank-${Date.now()}` }, 'studio'),
+                  }, t('card.newBlank'))
+                : null
+            )
           ),
           h('div', { className: 'nais-sidebar-scroll' },
             // Keep Studio mounted while switching tabs so unsaved prompts, parameters, and active generations are never lost
@@ -6733,7 +6813,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               ? h(SettingsPanel, { bus, t })
               : null
           ),
-          h(Lightbox, { image: lightboxImg, onClose: () => setLightboxImg(null), t, bus })
+          h(Lightbox, { image: lightboxImg, onClose: () => setLightboxImg(null), t, bus, privacyBlur: snap.privacyBlur })
         );
       };
     }
@@ -6757,8 +6837,19 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
           const style = document.createElement('style');
           style.dataset.plugin = PLUGIN_ID;
           style.textContent = STYLE_CSS;
+          const { dataset } = document.documentElement;
+          const syncPrivacy = () => {
+            const value = bus.getSnapshot().privacyBlur ? 'true' : 'false';
+            if (dataset.naisPrivacy !== value) dataset.naisPrivacy = value;
+          };
+          syncPrivacy();
+          const unsubscribe = bus.subscribe(syncPrivacy);
           document.head.appendChild(style);
-          return () => style.remove();
+          return () => {
+            unsubscribe();
+            delete dataset.naisPrivacy;
+            style.remove();
+          };
         }, 'novelai-studio: styles');
 
         const loadIntoWorkbench = (draft, tab = 'studio', images = null) => {

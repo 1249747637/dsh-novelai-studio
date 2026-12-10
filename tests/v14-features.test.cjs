@@ -526,3 +526,141 @@ test('HighlightedTextarea disables spellcheck, keeps 1:1 glyph metrics for caret
   assert.ok(/\.nais-lightbox-nav\s*\{[\s\S]*?top:\s*0;[\s\S]*?bottom:\s*0;[\s\S]*?background:\s*transparent;/m.test(clientSrc), 'lightbox prev/next must be full-height transparent hit zones');
   assert.ok(clientSrc.includes('nais-stage-nav-prev') && clientSrc.includes('nais-stage-nav-next'), 'inline and canvas preview stages must support transparent left/right page zones');
 });
+
+function mountStudioClient(storage = new Map()) {
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const react = {
+    createElement: (type, props, ...children) => ({ type, props, children: children.flat().filter((child) => child != null) }),
+    useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+    useEffect: () => {}, // Render the current store snapshot without starting network refreshes.
+    useMemo: (factory) => factory(),
+    useRef: (current) => ({ current }),
+  };
+  let client, Sidebar, dicts, style;
+  const dataset = {};
+  const cleanups = [];
+  vm.runInNewContext(source, {
+    window: {
+      __ModuleLoader__: { load: ({ factory }) => { client = factory(() => react); } },
+      localStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+      },
+    },
+    document: {
+      documentElement: { dataset },
+      createElement: () => ({ dataset: {}, remove: () => { style = null; } }),
+      head: { appendChild: (node) => { style = node; } },
+    },
+  }, { filename: 'client.js' });
+  client.apply({
+    effect: (mount) => cleanups.push(mount()),
+    inject: () => {},
+    locale: { register: (_, value) => { dicts = value; }, bind: () => (key) => key },
+    slots: {
+      inject: (slot, register) => { if (slot === 'main') register(); },
+      register: (_, component) => { Sidebar = component; },
+    },
+  });
+  return {
+    dicts, dataset, css: style.textContent,
+    renderSidebar: () => Sidebar({ t: (key) => key }),
+    dispose: () => { for (const cleanup of cleanups.reverse()) cleanup?.(); },
+  };
+}
+
+function sidebarActions(root) {
+  const header = root.children.find((node) => node.props?.className === 'nais-sidebar-top');
+  return header.children.find((node) => node.props?.className === 'nais-row').children;
+}
+
+test('Privacy Blur labels, local persistence, and document lifecycle', () => {
+  const configKey = 'dsh.novelai-studio.v1.lastConfig';
+  const fallbackKey = 'dsh.novelai-studio.v1.privacyBlur';
+  const storage = new Map([[fallbackKey, 'true']]);
+  const studio = mountStudioClient(storage);
+  assert.equal(studio.dicts.zh['card.newBlank'], '清空');
+  assert.equal(studio.dicts.zh['card.privacyBlur'], '隐私遮罩');
+  assert.equal(studio.dicts.en['card.newBlank'], 'Clear');
+  assert.equal(studio.dicts.en['card.privacyBlur'], 'Privacy blur');
+
+  assert.equal(studio.dataset.naisPrivacy, 'true', 'use the fallback when config has no privacy setting');
+  const root = studio.renderSidebar();
+  assert.equal(root.props['data-privacy'], 'true');
+  const [toggle] = sidebarActions(root);
+  assert.equal(toggle.props.checked, true);
+  toggle.props.onChange(false);
+  assert.equal(JSON.parse(storage.get(configKey)).privacyBlur, false);
+  assert.equal(studio.dataset.naisPrivacy, 'false');
+  assert.equal(studio.renderSidebar().props['data-privacy'], 'false');
+
+  const { bus } = root.children.at(-1).props; // The Lightbox shares the sidebar's bus.
+  bus.update({ privacyBlur: true });
+  assert.equal(studio.dataset.naisPrivacy, 'true', 'bus updates also sync the document');
+  studio.dispose();
+  assert.equal(studio.dataset.naisPrivacy, undefined);
+  bus.update({ privacyBlur: true });
+  assert.equal(studio.dataset.naisPrivacy, undefined, 'dispose unsubscribes the document sync');
+
+  const restored = mountStudioClient(storage);
+  assert.equal(restored.dataset.naisPrivacy, 'false', 'a saved false overrides the fallback');
+  sidebarActions(restored.renderSidebar())[0].props.onChange(true);
+  assert.equal(JSON.parse(storage.get(configKey)).privacyBlur, true);
+  restored.dispose();
+  storage.delete(fallbackKey);
+  const reopened = mountStudioClient(storage);
+  assert.equal(reopened.dataset.naisPrivacy, 'true', 'a saved true restores without the fallback');
+  reopened.dispose();
+});
+
+test('Privacy Blur covers each image surface and reveals only its hovered preview', () => {
+  const studio = mountStudioClient();
+  const css = studio.css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rulesOf = (text) => new Map([...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, selectors, declarations]) => selectors.split(',').map((selector) => [selector.trim(), declarations])));
+  const rules = rulesOf(css);
+  const reducedMotion = rulesOf(css.split('@media (prefers-reduced-motion: reduce) {')[1] || '');
+  const surfaces = [
+    ['.nais-preview-stage .nais-preview-img', '.nais-preview-stage:hover .nais-preview-img', 24, '.nais-preview-img'],
+    ['.nais-medium-stage img', '.nais-medium-stage:hover img', 22],
+    ['.nais-gallery-preview img', '.nais-gallery-preview:hover img', 20, '.nais-gallery-img-wrap img'],
+    ['.nais-preset-cover-btn img', '.nais-preset-cover-btn:hover img', 16],
+    ['.nais-lightbox-stage .nais-lightbox-img', '.nais-lightbox-stage:hover .nais-lightbox-img', 28, '.nais-lightbox-img'],
+    ['.nais-thumb img', '.nais-thumb:hover img', 10],
+    ['.nais-tail-thumb img', '.nais-tail-thumb:hover img', 10],
+    ['.nais-ref-thumb', '.nais-ref-thumb:hover', 10],
+    ['.nais-ref-picker img', '.nais-ref-picker .nais-img-btn:hover img', 10],
+  ];
+  for (const [image, hover, radius, motionSelector = image] of surfaces) {
+    for (const scope of ['html[data-nais-privacy="true"]', '[data-privacy="true"]']) {
+      assert.ok(rules.get(`${scope} ${image}`)?.includes(`filter: blur(${radius}px);`), `${scope} ${image} must blur`);
+      assert.ok(rules.get(`${scope} ${hover}`)?.includes('filter: none;'), `${scope} ${hover} must reveal`);
+    }
+    assert.match(reducedMotion.get(motionSelector) || '', /transition:\s*none;/, `${image} must respect reduced motion`);
+  }
+  studio.dispose();
+});
+
+test('Sidebar actions show Privacy Blur on all tabs and Clear on Studio even for an unsaved draft', () => {
+  const storage = new Map([['dsh.novelai-studio.v1.sidebarDraft', JSON.stringify({ id: '', prompt: 'Unsaved prompt' })]]);
+  const studio = mountStudioClient(storage);
+  assert.equal(studio.dataset.naisPrivacy, 'false', 'privacy starts off with no saved preference');
+  const { bus } = studio.renderSidebar().children.at(-1).props;
+  assert.equal(bus.getSnapshot().sidebarDraft.id, '');
+  const [, clear] = sidebarActions(studio.renderSidebar());
+  assert.equal(clear?.type, 'button');
+  assert.ok(clear.children.includes('card.newBlank'));
+  clear.props.onClick();
+  assert.equal(bus.getSnapshot().sidebarTab, 'studio');
+  assert.match(bus.getSnapshot().sidebarDraft.id, /^blank-\d+$/);
+  assert.equal(bus.getSnapshot().sidebarDraft.prompt, '');
+
+  for (const tab of ['studio', 'presets', 'gallery', 'settings']) {
+    bus.update({ sidebarTab: tab });
+    const actions = sidebarActions(studio.renderSidebar());
+    assert.equal(actions[0].props.label, 'card.privacyBlur', `${tab} must show the privacy toggle first`);
+    assert.equal(actions.length, tab === 'studio' ? 2 : 1, 'only Studio shows Clear');
+  }
+  studio.dispose();
+});
