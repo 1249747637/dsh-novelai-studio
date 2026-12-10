@@ -576,19 +576,20 @@ window.__ModuleLoader__.load({
 .nais-hl-wrap { position: relative; width: 100%; min-width: 0; border-radius: 9px; background: var(--dsw-alias-bg-base); }
 .nais-hl-wrap .nais-hl-backdrop, .nais-hl-wrap .nais-hl-textarea {
   font-family: inherit; font-size: 12.5px; line-height: 1.5; padding: 7px 10px;
-  border: 1px solid transparent; letter-spacing: normal; word-break: break-word;
-  white-space: pre-wrap; overflow-wrap: break-word; overflow-y: auto; overflow-x: auto;
+  border: 1px solid transparent; letter-spacing: normal; word-break: normal;
+  font-kerning: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+  white-space: pre-wrap; overflow-wrap: break-word;
   box-sizing: border-box; tab-size: 8; width: 100%; border-radius: 9px;
 }
-.nais-hl-backdrop { position: absolute; inset: 0; margin: 0; pointer-events: none; color: var(--dsw-alias-label-primary); scrollbar-color: transparent transparent; }
-.nais-hl-wrap .nais-hl-textarea { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); }
+.nais-hl-backdrop { position: absolute; inset: 0; margin: 0; pointer-events: none; color: var(--dsw-alias-label-primary); overflow: hidden; }
+.nais-hl-wrap .nais-hl-textarea { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); overflow-x: hidden; overflow-y: auto; }
 .nais-hl-textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
 .nais-hl-textarea::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); color: transparent; }
 .nais-hl-weight { background: rgba(199,150,49,.13); }
-.nais-hl-prefix { color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.nais-hl-prefix { color: var(--dsw-alias-brand-primary); font-weight: inherit; }
 .nais-hl-negative { background: rgba(215,92,116,.18); color: var(--dsw-alias-label-primary); }
 .nais-hl-negative .nais-hl-prefix { color: var(--dsw-alias-state-error-primary); }
-.nais-hl-warning { background: rgba(231,154,60,.2); text-decoration: underline wavy var(--dsw-alias-state-warning-primary, #cb8532); }
+.nais-hl-warning { background: rgba(231,154,60,.2); text-decoration: underline dashed var(--dsw-alias-state-warning-primary, #cb8532); text-underline-offset: 2px; }
 .nais-hl-curly { background: rgba(56,167,138,.16); }
 .nais-hl-square { background: rgba(154,118,204,.15); }
 .nais-coord-stage { position: relative; margin: 10px auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 9px; overflow: hidden; background: var(--dsw-alias-bg-base); touch-action: none; }
@@ -603,7 +604,7 @@ window.__ModuleLoader__.load({
 .nais-ref-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .nais-ref-picker { display: grid; grid-template-columns: repeat(auto-fill,minmax(60px,1fr)); gap: 6px; max-height: 180px; overflow: auto; }
 .nais-ref-picker img { width: 100%; height: 70px; object-fit: cover; }
-.nais-star-overlay { position: absolute; right: 8px; top: 8px; z-index: 2; }
+.nais-star-overlay { position: absolute; right: 8px; top: 8px; z-index: 4; }
 .nais-star[data-starred="true"] { color: var(--dsw-alias-state-warning-primary, #bd8828); background: var(--dsw-alias-bg-base); }
 .nais-medium-card { display: flex; flex-direction: row; align-items: stretch; width: fit-content; max-width: min(100%, 780px); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; overflow: hidden; background: var(--dsw-alias-card-fill, var(--dsw-alias-bg-base)); }
 .nais-medium-stage { position: relative; flex: 0 0 auto; min-width: 160px; max-width: min(56%, 400px); min-height: 150px; max-height: 256px; display: flex; align-items: center; justify-content: center; background-color: var(--dsw-alias-bg-module-platform); background-image: radial-gradient(var(--dsw-alias-border-l2) 1px, transparent 1px); background-size: 12px 12px; border-right: 1px solid var(--dsw-alias-border-l2); }
@@ -1539,6 +1540,27 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   padding: 10px;
   overflow: hidden;
 }
+.nais-stage-nav {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: clamp(44px, 22%, 130px);
+  z-index: 3;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.16s;
+}
+.nais-stage-nav-prev { left: 0; }
+.nais-stage-nav-next { right: 0; }
+.nais-stage-nav-prev:hover { background: linear-gradient(90deg, rgba(0, 0, 0, 0.10), transparent); }
+.nais-stage-nav-next:hover { background: linear-gradient(270deg, rgba(0, 0, 0, 0.10), transparent); }
+.nais-stage-nav:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
 .nais-canvas-empty {
   display: flex;
   flex-direction: column;
@@ -1781,31 +1803,36 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 }
 .nais-lightbox-nav {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  bottom: 0;
+  width: clamp(72px, 24%, 260px);
   z-index: 10;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: color-mix(in srgb, var(--dsw-alias-hovercard-bg) 82%, transparent);
-  color: var(--dsw-alias-label-on-color);
-  display: inline-flex;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0);
+  display: flex;
   align-items: center;
-  justify-content: center;
   cursor: pointer;
-  transition: background 0.14s, transform 0.12s;
+  transition: background 0.16s, color 0.16s;
 }
+.nais-lightbox-nav-prev { left: 0; justify-content: flex-start; padding-left: 18px; }
+.nais-lightbox-nav-next { right: 0; justify-content: flex-end; padding-right: 18px; }
 .nais-lightbox-nav:hover {
-  background: var(--dsw-alias-hovercard-bg);
-  transform: translateY(-50%) scale(1.06);
+  color: rgba(255, 255, 255, 0.38);
+}
+.nais-lightbox-nav-prev:hover {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.14), transparent);
+}
+.nais-lightbox-nav-next:hover {
+  background: linear-gradient(270deg, rgba(0, 0, 0, 0.14), transparent);
 }
 .nais-lightbox-nav:focus-visible {
-  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: 2px;
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+  color: rgba(255, 255, 255, 0.55);
 }
-.nais-lightbox-nav-prev { left: 10px; }
-.nais-lightbox-nav-next { right: 10px; }
 .nais-lightbox-info {
   flex: 0 0 340px;
   max-width: 38vw;
@@ -2182,14 +2209,21 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
       return tokens;
     }
 
-    function HighlightedTextarea({ value = '', className = '', onScroll, ...props }) {
+    function HighlightedTextarea({ value = '', className = '', onScroll, onInput, ...props }) {
       const backdropRef = useRef(null);
       const textareaRef = useRef(null);
       const tokens = useMemo(() => tokenizeNaiPrompt(value), [value]);
-      useEffect(() => {
+      const sync = () => {
         const el = textareaRef.current, back = backdropRef.current;
         if (!el || !back) return;
-        const sync = () => { back.scrollTop = el.scrollTop; back.scrollLeft = el.scrollLeft; };
+        const sbw = Math.max(0, el.offsetWidth - el.clientWidth - (el.clientLeft * 2));
+        back.style.paddingRight = `${10 + sbw}px`;
+        back.scrollTop = el.scrollTop;
+        back.scrollLeft = el.scrollLeft;
+      };
+      useEffect(() => {
+        const el = textareaRef.current;
+        if (!el) return;
         const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
         observer?.observe(el);
         sync();
@@ -2203,12 +2237,17 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
               token.text.slice(token.prefix.length, token.kind === 'warning' ? undefined : -2),
               token.kind !== 'warning' ? h('span', { className: 'nais-hl-prefix' }, '::') : null
             ) : token.text)),
-          value.endsWith('\n') ? '\n' : null
+          value.endsWith('\n') ? '\n ' : null
         ),
         h('textarea', { ...props, ref: textareaRef, value, className: `${className} nais-textarea nais-hl-textarea`,
+          spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off', autoComplete: 'off',
           onScroll: (e) => {
-            if (backdropRef.current) { backdropRef.current.scrollTop = e.target.scrollTop; backdropRef.current.scrollLeft = e.target.scrollLeft; }
+            sync();
             onScroll?.(e);
+          },
+          onInput: (e) => {
+            sync();
+            onInput?.(e);
           },
         })
       );
@@ -4307,6 +4346,24 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
         if (mode === 'inline' && !activeImage && !activeTask && previewQueue.length === 0) return null;
         return h('div', { className: 'nais-canvas-card' },
           h('div', { className: 'nais-preview-stage' },
+            activeImage && images.length > 1
+              ? h(React.Fragment, null,
+                  h('button', {
+                    type: 'button',
+                    className: 'nais-stage-nav nais-stage-nav-prev',
+                    title: t('common.prev'),
+                    'aria-label': t('common.prev'),
+                    onClick: (e) => { e.stopPropagation(); setSelectedPreviewId(images[(selectedImageIdx - 1 + images.length) % images.length].id); },
+                  }),
+                  h('button', {
+                    type: 'button',
+                    className: 'nais-stage-nav nais-stage-nav-next',
+                    title: t('common.next'),
+                    'aria-label': t('common.next'),
+                    onClick: (e) => { e.stopPropagation(); setSelectedPreviewId(images[(selectedImageIdx + 1) % images.length].id); },
+                  })
+                )
+              : null,
             activeImage
               ? h('button', {
                   type: 'button',
@@ -4632,6 +4689,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                       className: 'nais-input',
                       disabled: isV5Medium,
                       value: ch.uc || '',
+                      spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',
                       placeholder: isV5Medium ? t('card.v5MediumNegIgnored') : t('card.charNegPlaceholder'),
                       onChange: (e) => updateChar(idx, { uc: e.target.value }),
                     })
@@ -5323,6 +5381,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 
             if (serverImages.length || running) return h('div', { key, className: 'nais-medium-card' },
               h('div', { className: 'nais-medium-stage' },
+                latestImg && serverImages.length > 1 ? h(React.Fragment, null,
+                  h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-prev', title: t('common.prev'), 'aria-label': t('common.prev'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex - 1 + serverImages.length) % serverImages.length].id })); } }),
+                  h('button', { type: 'button', className: 'nais-stage-nav nais-stage-nav-next', title: t('common.next'), 'aria-label': t('common.next'), onClick: (e) => { e.stopPropagation(); setSelectedImages((prev) => ({ ...prev, [key]: serverImages[(selectedIndex + 1) % serverImages.length].id })); } })
+                ) : null,
                 latestImg ? h('button', { type: 'button', className: 'nais-img-btn', 'aria-label': t('card.zoomImage'), onClick: () => setLightboxImg({ items: serverImages, index: selectedIndex }) }, h('img', { src: latestImg.url, alt: titleText, loading: 'lazy' })) : null,
                 serverImages.length > 1 ? h('span', { className: 'nais-badge nais-medium-counter' }, `${selectedIndex + 1} / ${serverImages.length}`) : null,
                 latestImg ? h(StarButton, { bus, item: latestImg, t, overlay: true, onError: (error) => bus.update({ inlineTasks: { ...bus.getSnapshot().inlineTasks, [key]: { ...bus.getSnapshot().inlineTasks[key], error } } }) }) : null,
@@ -5634,6 +5696,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 h('label', { className: 'nais-label' }, t('presets.prefix')),
                 h('textarea', {
                   className: 'nais-textarea nais-compact', value: editing.positivePrefix || '',
+                  spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',
                   placeholder: 'masterpiece, best quality, artist:xxx...',
                   onChange: (e) => setEditing((v) => ({ ...v, positivePrefix: e.target.value })),
                 })
@@ -5642,6 +5705,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 h('label', { className: 'nais-label' }, t('presets.suffix')),
                 h('textarea', {
                   className: 'nais-textarea nais-compact', value: editing.positiveSuffix || '',
+                  spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',
                   placeholder: 'soft lighting, delicate lineart, luminous colors...',
                   onChange: (e) => setEditing((v) => ({ ...v, positiveSuffix: e.target.value })),
                 })
@@ -5650,6 +5714,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 h('label', { className: 'nais-label' }, t('presets.neg')),
                 h('textarea', {
                   className: 'nais-textarea nais-compact', value: editing.negativeSuffix || '',
+                  spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',
                   placeholder: 'lowres, bad anatomy, worst quality...',
                   onChange: (e) => setEditing((v) => ({ ...v, negativeSuffix: e.target.value })),
                 })
@@ -6356,6 +6421,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
                 h('label', { className: 'nais-label' }, t('settings.epExtraHeaders')),
                 h('textarea', {
                   className: 'nais-textarea nais-compact',
+                  spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',
                   value: extraHeadersText,
                   onChange: (e) => setExtraHeadersText(e.target.value),
                 })

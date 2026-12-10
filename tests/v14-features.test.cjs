@@ -516,3 +516,13 @@ test('V5 precise references use transparent closest-bucket cover crop; V4.5 reta
     assert.ok(draw[1] >= 0 && draw[2] >= 0, 'contain fit must not crop');
   }
 });
+
+test('HighlightedTextarea disables spellcheck, keeps 1:1 glyph metrics for caret alignment, and previews use large transparent nav zones', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  assert.ok(clientSrc.includes('spellCheck: false'), 'prompt inputs must disable browser spellcheck wavy lines');
+  assert.ok(/\.nais-hl-prefix\s*\{[^}]*font-weight:\s*inherit/.test(clientSrc), 'highlighted prefixes must not change font-weight');
+  assert.ok(clientSrc.includes('font-kerning: none'), 'highlighted editor must disable kerning across span splits');
+  assert.ok(clientSrc.includes("value.endsWith('\\n') ? '\\n ' : null"), 'backdrop must preserve trailing newline line height');
+  assert.ok(/\.nais-lightbox-nav\s*\{[\s\S]*?top:\s*0;[\s\S]*?bottom:\s*0;[\s\S]*?background:\s*transparent;/m.test(clientSrc), 'lightbox prev/next must be full-height transparent hit zones');
+  assert.ok(clientSrc.includes('nais-stage-nav-prev') && clientSrc.includes('nais-stage-nav-next'), 'inline and canvas preview stages must support transparent left/right page zones');
+});
