@@ -1547,7 +1547,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: clamp(44px, 22%, 130px);
+  width: clamp(22px, 11%, 65px);
   z-index: 3;
   border: 0;
   border-radius: 0;
@@ -1808,7 +1808,7 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: clamp(72px, 24%, 260px);
+  width: clamp(36px, 12%, 130px);
   z-index: 10;
   border: 0;
   border-radius: 0;
@@ -1820,8 +1820,8 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   cursor: pointer;
   transition: background 0.16s, color 0.16s;
 }
-.nais-lightbox-nav-prev { left: 0; justify-content: flex-start; padding-left: 18px; }
-.nais-lightbox-nav-next { right: 0; justify-content: flex-end; padding-right: 18px; }
+.nais-lightbox-nav-prev { left: 0; justify-content: flex-start; padding-left: 10px; }
+.nais-lightbox-nav-next { right: 0; justify-content: flex-end; padding-right: 10px; }
 .nais-lightbox-nav:hover {
   color: rgba(255, 255, 255, 0.38);
 }
