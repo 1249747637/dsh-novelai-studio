@@ -625,7 +625,7 @@ test('Privacy Blur covers each image surface and reveals only its hovered previe
     ['.nais-preview-stage .nais-preview-img', '.nais-preview-stage:hover .nais-preview-img', 24, '.nais-preview-img'],
     ['.nais-medium-stage img', '.nais-medium-stage:hover img', 22],
     ['.nais-gallery-preview img', '.nais-gallery-preview:hover img', 20, '.nais-gallery-img-wrap img'],
-    ['.nais-preset-cover-btn img', '.nais-preset-cover-btn:hover img', 16],
+    ['.nais-preset-cover-btn img', '.nais-preset-cover-btn:hover img', 20],
     ['.nais-lightbox-stage .nais-lightbox-img', '.nais-lightbox-stage:hover .nais-lightbox-img', 28, '.nais-lightbox-img'],
     ['.nais-thumb img', '.nais-thumb:hover img', 10],
     ['.nais-tail-thumb img', '.nais-tail-thumb:hover img', 10],
@@ -663,4 +663,18 @@ test('Sidebar actions show Privacy Blur on all tabs and Clear on Studio even for
     assert.equal(actions.length, tab === 'studio' ? 2 : 1, 'only Studio shows Clear');
   }
   studio.dispose();
+});
+
+test('PresetsPanel renders a compact cover-first multi-column grid with single-line truncated prompt snippets', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  assert.ok(/\.nais-presets-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(/m.test(clientSrc));
+  assert.ok(/\.nais-preset-hero\s*\{[\s\S]*?aspect-ratio:\s*3\s*\/\s*4/m.test(clientSrc));
+  assert.ok(/\.nais-preset-snippets\s*>\s*div\s*\{[\s\S]*?text-overflow:\s*ellipsis;[\s\S]*?white-space:\s*nowrap/m.test(clientSrc));
+  const panelStart = clientSrc.indexOf('function PresetsPanel(');
+  const panelEnd = clientSrc.indexOf('function GalleryPanel(', panelStart);
+  const panelSrc = clientSrc.slice(panelStart, panelEnd);
+  const heroIdx = panelSrc.indexOf("'nais-preset-hero'");
+  const bodyIdx = panelSrc.indexOf("'nais-preset-body'");
+  assert.ok(heroIdx > 0 && bodyIdx > heroIdx, 'cover hero must render above compact info body');
+  assert.ok(panelSrc.includes("'nais-preset-snippets'"), 'preset cards must render truncated prompt snippets');
 });

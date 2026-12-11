@@ -165,6 +165,8 @@ window.__ModuleLoader__.load({
         'card.stylePrefix': '前置',
         'card.styleSuffix': '后置',
         'card.styleNeg': '反向追加',
+        'card.stylePosShort': '正',
+        'card.styleNegShort': '反',
         'card.noExtraStyle': '当前为纯手写模式，不追加固定画风词。',
         'card.newBlank': '清空',
         'card.privacyBlur': '隐私遮罩',
@@ -429,6 +431,8 @@ window.__ModuleLoader__.load({
         'card.stylePrefix': 'Prefix',
         'card.styleSuffix': 'Suffix',
         'card.styleNeg': 'Neg',
+        'card.stylePosShort': 'Pos',
+        'card.styleNegShort': 'Neg',
         'card.noExtraStyle': 'Raw prompt mode — no fixed style tags appended.',
         'card.newBlank': 'Clear',
         'card.privacyBlur': 'Privacy blur',
@@ -972,7 +976,147 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   }
 }
 
-/* Preset card horizontal layout with right cover thumbnail */
+/* --- Style Preset Grid & Editor --- */
+.nais-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 11px;
+  align-items: stretch;
+}
+.nais-preset-v2-card {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-card-fill);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.14s, transform 0.14s;
+}
+.nais-preset-v2-card[data-active="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-tertiary) 22%, var(--dsw-alias-card-fill));
+}
+.nais-preset-v2-card:hover {
+  border-color: var(--dsw-alias-border-l4);
+  transform: translateY(-1px);
+}
+.nais-preset-hero {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  flex: none;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-document-preview);
+  overflow: hidden;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+.nais-preset-hero > .nais-preset-cover-btn,
+.nais-preset-hero > .nais-preset-cover-empty,
+.nais-preset-hero-placeholder {
+  position: absolute;
+  inset: 0;
+}
+.nais-preset-hero-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  background: radial-gradient(var(--dsw-alias-border-l2) 1px, transparent 1px) 0 0 / 12px 12px var(--dsw-alias-bg-module-platform);
+}
+.nais-preset-hero .nais-preset-hero-change {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.nais-preset-hero:hover .nais-preset-hero-change,
+.nais-preset-hero-change:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .nais-preset-hero .nais-preset-hero-change { opacity: 1; }
+}
+.nais-preset-hero-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  pointer-events: none;
+}
+.nais-preset-body {
+  padding: 9px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+.nais-preset-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.nais-preset-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.nais-preset-title-row strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+.nais-preset-title-row .nais-btn {
+  flex: none;
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+.nais-preset-snippets {
+  background: var(--dsw-alias-markdown-code-block);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 7px;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+.nais-preset-snippets > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nais-preset-snippets .nais-style-tag-label {
+  padding: 0 4px;
+  margin-right: 4px;
+}
+.nais-preset-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.nais-preset-actions .nais-btn {
+  padding: 2px 6px;
+  font-size: 11px;
+}
 .nais-preset-card-row {
   display: flex;
   align-items: stretch;
@@ -993,22 +1137,20 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   align-items: stretch;
   gap: 5px;
 }
+.nais-preset-cover-btn,
+.nais-preset-cover-empty {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+}
 .nais-preset-cover-btn {
-  position: relative;
-  width: 96px;
-  height: 128px;
-  border-radius: 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-document-preview);
   overflow: hidden;
   padding: 0;
   cursor: zoom-in;
   display: block;
-  transition: border-color 0.14s, transform 0.14s;
-}
-.nais-preset-cover-btn:hover {
-  border-color: var(--dsw-alias-state-business-primary);
-  transform: translateY(-1px);
 }
 .nais-preset-cover-btn img {
   width: 100%;
@@ -1017,10 +1159,6 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   display: block;
 }
 .nais-preset-cover-empty {
-  width: 96px;
-  height: 128px;
-  border-radius: 9px;
-  border: 1px dashed var(--dsw-alias-border-l3);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
@@ -1033,6 +1171,23 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   padding: 6px;
   text-align: center;
   transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+.nais-preset-card-row .nais-preset-cover-empty,
+.nais-preset-card-row .nais-preset-cover-btn {
+  width: 96px;
+  height: 128px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+}
+.nais-preset-card-row .nais-preset-cover-btn {
+  transition: border-color 0.14s, transform 0.14s;
+}
+.nais-preset-card-row .nais-preset-cover-btn:hover {
+  border-color: var(--dsw-alias-state-business-primary);
+  transform: translateY(-1px);
+}
+.nais-preset-card-row .nais-preset-cover-empty {
+  border: 1px dashed var(--dsw-alias-border-l3);
 }
 .nais-preset-cover-empty:hover {
   border-color: var(--dsw-alias-state-business-primary);
@@ -1049,6 +1204,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 .nais-preset-cover-empty:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
+}
+.nais-preset-hero > .nais-preset-cover-btn:focus-visible,
+.nais-preset-hero > .nais-preset-cover-empty:focus-visible {
+  outline-offset: -2px;
 }
 .nais-cover-picker-row {
   display: flex;
@@ -1993,7 +2152,7 @@ html[data-nais-privacy="true"] .nais-medium-stage img,
 html[data-nais-privacy="true"] .nais-gallery-preview img,
 [data-privacy="true"] .nais-gallery-preview img { filter: blur(20px); }
 html[data-nais-privacy="true"] .nais-preset-cover-btn img,
-[data-privacy="true"] .nais-preset-cover-btn img { filter: blur(16px); }
+[data-privacy="true"] .nais-preset-cover-btn img { filter: blur(20px); }
 html[data-nais-privacy="true"] .nais-lightbox-stage .nais-lightbox-img,
 [data-privacy="true"] .nais-lightbox-stage .nais-lightbox-img { filter: blur(28px); }
 html[data-nais-privacy="true"] .nais-thumb img,
@@ -2031,6 +2190,8 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
   .nais-spinner { animation: none; }
   .nais-btn, .nais-pill, .nais-switch, .nais-switch-thumb, .nais-gallery-card, .nais-gallery-img-wrap img, .nais-thumb,
   .nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img, .nais-lightbox-img,
+  .nais-preset-v2-card, .nais-preset-hero .nais-preset-hero-change,
+  .nais-preset-card-row .nais-preset-cover-btn, .nais-preset-cover-empty,
   .nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img {
     transition: none;
   }
@@ -5619,6 +5780,21 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         }
       };
 
+      const openCoverLightbox = (presetId) => {
+        if (!onOpenLightbox) return;
+        const coverList = snap.presets
+          .filter((preset) => preset.id !== 'none')
+          .map((preset) => {
+            const fallback = preset.coverCleared ? null : fallbackCovers[preset.id];
+            if (preset.coverUrl) return { _presetId: preset.id, url: preset.coverUrl, title: preset.name, fileName: `${preset.name}.png`, isCover: true };
+            if (fallback?.url) return { ...fallback, _presetId: preset.id, title: preset.name, isCover: true };
+            return null;
+          })
+          .filter(Boolean);
+        const index = coverList.findIndex((cover) => cover._presetId === presetId);
+        onOpenLightbox({ items: coverList, index: index >= 0 ? index : 0 });
+      };
+
       const triggerCoverUpload = (presetId) => {
         coverTargetIdRef.current = presetId;
         coverInputRef.current?.click();
@@ -5744,7 +5920,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         if (!editing) return null;
         const canManageCover = Boolean(editing.id && editing.id !== 'none');
         const effectiveCoverUrl = editing.coverUrl || (!editing.coverCleared && editing.id ? fallbackCovers[editing.id]?.url : '') || '';
-        return h('div', { key: `edit-${editing.id || 'new'}`, className: 'nais-item-card', 'data-active': 'true' },
+        return h('div', { key: `edit-${editing.id || 'new'}`, className: 'nais-item-card', 'data-active': 'true', style: { gridColumn: '1 / -1' } },
           h('div', { className: 'nais-preset-card-row' },
             h('div', { className: 'nais-preset-main' },
               h('div', { className: 'nais-grid-2' },
@@ -5939,114 +6115,126 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         error ? h('div', { className: 'nais-error', role: 'alert' }, error) : null,
         status ? h('div', { className: 'nais-success', role: 'status' }, status) : null,
 
-        // Only show editor at top when creating a brand new preset
-        editing && !editing.id && !editing._afterId ? renderEditCard() : null,
+        h('div', { className: 'nais-presets-grid' },
+          // Only show editor at top when creating a brand new preset
+          editing && !editing.id && !editing._afterId ? renderEditCard() : null,
 
-        snap.presets.map((preset) => {
-          // In-place editing directly inside the preset's own card slot
-          if (editing && editing.id === preset.id) {
-            return renderEditCard();
-          }
-          const isDef = snap.activePresetId === preset.id;
-          const ov = preset.paramOverrides || {};
-          const ovTags = [];
-          if (ov.model) ovTags.push(snap.models.find((m) => m.id === normalizeModelId(ov.model))?.label || ov.model);
-          if (ov.steps !== undefined) ovTags.push(`Steps ${ov.steps}`);
-          if (ov.scale !== undefined) ovTags.push(`CFG ${ov.scale}`);
-          if (ov.sampler) ovTags.push(SAMPLERS.find((s) => s.id === ov.sampler)?.label || ov.sampler);
-          if (ov.noiseSchedule) ovTags.push(ov.noiseSchedule);
-          const showCoverSlot = preset.id !== 'none';
-          const fallbackItem = preset.coverCleared ? null : fallbackCovers[preset.id];
-          const coverUrl = preset.coverUrl || fallbackItem?.url || '';
+          snap.presets.map((preset) => {
+            // In-place editing directly inside the preset's own card slot (spans full grid row)
+            if (editing && editing.id === preset.id) {
+              return renderEditCard();
+            }
+            const isDef = snap.activePresetId === preset.id;
+            const ov = preset.paramOverrides || {};
+            const ovTags = [];
+            if (ov.model) ovTags.push(snap.models.find((m) => m.id === normalizeModelId(ov.model))?.label || ov.model);
+            if (ov.steps !== undefined) ovTags.push(`Steps ${ov.steps}`);
+            if (ov.scale !== undefined) ovTags.push(`CFG ${ov.scale}`);
+            if (ov.sampler) ovTags.push(SAMPLERS.find((s) => s.id === ov.sampler)?.label || ov.sampler);
+            if (ov.noiseSchedule) ovTags.push(ov.noiseSchedule);
+            const showCoverSlot = preset.id !== 'none';
+            const fallbackItem = preset.coverCleared ? null : fallbackCovers[preset.id];
+            const coverUrl = preset.coverUrl || fallbackItem?.url || '';
+            const posText = [preset.positivePrefix, preset.positiveSuffix].map((s) => (s || '').trim()).filter(Boolean).join(', ');
+            const negText = (preset.negativeSuffix || '').trim();
 
-          const cardEl = h('div', { key: preset.id, className: 'nais-item-card', 'data-active': isDef ? 'true' : 'false' },
-            h('div', { className: 'nais-preset-card-row' },
-              h('div', { className: 'nais-preset-main' },
-                h('div', { className: 'nais-row-between' },
-                  h('div', { className: 'nais-row', style: { gap: '6px' } },
-                    h('strong', { style: { fontSize: '13px' } }, preset.name),
-                    isDef ? h('span', { className: 'nais-badge nais-badge-accent' }, h('span', { className: 'nais-status-dot' }), t('presets.isDefault')) : null
-                  ),
-                  h('div', { className: 'nais-row', style: { gap: '5px' } },
-                    h('button', { type: 'button', className: 'nais-btn nais-btn-primary nais-btn-sm', onClick: () => onApplyPreset(preset) }, t('presets.useNow')),
-                    !isDef
-                      ? h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => void handleSetDefault(preset.id) }, t('presets.setDefault'))
-                      : null,
-                    h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => startEdit(preset) }, t('presets.edit')),
-                    h('button', { type: 'button', className: 'nais-btn nais-btn-sm', onClick: () => startDuplicate(preset) }, t('presets.duplicate')),
-                    preset.id !== 'none'
-                      ? h('button', {
-                          type: 'button',
-                          className: 'nais-btn nais-btn-sm nais-btn-danger',
-                          onBlur: () => { if (confirmDeleteId === preset.id) setConfirmDeleteId(''); },
-                          onClick: () => void handleDelete(preset.id),
-                        }, confirmDeleteId === preset.id ? t('presets.confirmDelete') : t('presets.delete'))
-                      : null
-                  )
-                ),
-                preset.description ? h('div', { className: 'nais-muted' }, preset.description) : null,
-                ovTags.length > 0
-                  ? h('div', { className: 'nais-row', style: { gap: '5px' } },
-                      ovTags.map((tag) => h('span', { key: tag, className: 'nais-badge' }, tag))
+            const cardEl = h('div', { key: preset.id, className: 'nais-preset-v2-card', 'data-active': isDef ? 'true' : 'false' },
+              h('div', { className: 'nais-preset-hero' },
+                isDef
+                  ? h('span', { className: 'nais-badge nais-badge-accent nais-preset-hero-badge' },
+                      h('span', { className: 'nais-status-dot' }),
+                      t('presets.isDefault')
                     )
                   : null,
-                (preset.positivePrefix || preset.positiveSuffix || preset.negativeSuffix)
-                  ? h('div', { className: 'nais-style-preview' },
-                      preset.positivePrefix ? h('div', null, h('span', { className: 'nais-style-tag-label' }, t('card.stylePrefix')), preset.positivePrefix) : null,
-                      preset.positiveSuffix ? h('div', null, h('span', { className: 'nais-style-tag-label' }, t('card.styleSuffix')), preset.positiveSuffix) : null,
-                      preset.negativeSuffix ? h('div', null, h('span', { className: 'nais-style-tag-label' }, t('card.styleNeg')), preset.negativeSuffix) : null
-                    )
-                  : null
-              ),
-              showCoverSlot
-                ? h('div', { className: 'nais-preset-cover-col' },
-                    coverUrl
-                      ? h('button', {
-                          type: 'button',
-                          className: 'nais-preset-cover-btn',
-                          title: t('card.zoomImage'),
-                          'aria-label': `${preset.name} - ${t('card.zoomImage')}`,
-                          onClick: () => {
-                            if (!onOpenLightbox) return;
-                            const coverList = snap.presets
-                              .filter((p) => p.id !== 'none')
-                              .map((p) => {
-                                const fb = p.coverCleared ? null : fallbackCovers[p.id];
-                                if (p.coverUrl) return { _presetId: p.id, url: p.coverUrl, title: p.name, fileName: `${p.name}.png`, isCover: true };
-                                if (fb?.url) return { ...fb, _presetId: p.id, title: p.name, isCover: true };
-                                return null;
-                              })
-                              .filter(Boolean);
-                            const foundIdx = coverList.findIndex((c) => c._presetId === preset.id);
-                            onOpenLightbox({ items: coverList, index: foundIdx >= 0 ? foundIdx : 0 });
-                          },
-                        }, h('img', { src: coverUrl, alt: preset.name, loading: 'lazy' }))
+                showCoverSlot
+                  ? (coverUrl
+                      ? h(React.Fragment, null,
+                          h('button', {
+                            type: 'button',
+                            className: 'nais-preset-cover-btn',
+                            title: t('card.zoomImage'),
+                            'aria-label': `${preset.name} - ${t('card.zoomImage')}`,
+                            onClick: () => openCoverLightbox(preset.id),
+                          }, h('img', { src: coverUrl, alt: preset.name, loading: 'lazy' })),
+                          h('button', {
+                            type: 'button',
+                            className: 'nais-btn nais-btn-sm nais-preset-hero-change',
+                            disabled: coverBusyId === preset.id,
+                            onClick: (e) => { e.stopPropagation(); triggerCoverUpload(preset.id); },
+                          }, t('presets.changeCover'))
+                        )
                       : h('button', {
                           type: 'button',
                           className: 'nais-preset-cover-empty',
                           disabled: coverBusyId === preset.id,
                           onClick: () => triggerCoverUpload(preset.id),
-                        }, h(GalleryIcon, { size: 18 }), h('span', null, t('presets.noCover'))),
-                    coverUrl
-                      ? h('div', { className: 'nais-preset-cover-actions' },
-                          h('button', {
-                            type: 'button',
-                            className: 'nais-btn nais-btn-ghost nais-btn-sm',
-                            disabled: coverBusyId === preset.id,
-                            onClick: () => triggerCoverUpload(preset.id),
-                          }, t('presets.changeCover'))
-                        )
-                      : null
-                  )
-                : null
-            )
-          );
+                        }, h(GalleryIcon, { size: 20 }), h('span', null, t('presets.noCover'))))
+                  : h('div', { className: 'nais-preset-hero-placeholder' },
+                      h(PaletteIcon, { size: 22 }),
+                      h('span', null, t('card.noExtraStyle'))
+                    )
+              ),
+              h('div', { className: 'nais-preset-body' },
+                h('div', { className: 'nais-preset-info' },
+                  h('div', { className: 'nais-preset-title-row' },
+                    h('strong', { title: preset.name }, preset.name),
+                    h('button', { type: 'button', className: 'nais-btn nais-btn-primary nais-btn-sm', onClick: () => onApplyPreset(preset) }, t('presets.useNow'))
+                  ),
+                  preset.description
+                    ? h('div', {
+                        className: 'nais-muted',
+                        style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '11px' },
+                        title: preset.description,
+                      }, preset.description)
+                    : null,
+                  ovTags.length > 0
+                    ? h('div', {
+                        className: 'nais-muted',
+                        style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '10.5px' },
+                        title: ovTags.join(' · '),
+                      }, ovTags.join(' · '))
+                    : null,
+                  (posText || negText)
+                    ? h('div', { className: 'nais-preset-snippets' },
+                        posText
+                          ? h('div', { title: posText },
+                              h('span', { className: 'nais-style-tag-label' }, t('card.stylePosShort')),
+                              posText
+                            )
+                          : null,
+                        negText
+                          ? h('div', { title: negText },
+                              h('span', { className: 'nais-style-tag-label' }, t('card.styleNegShort')),
+                              negText
+                            )
+                          : null
+                      )
+                    : null
+                ),
+                h('div', { className: 'nais-preset-actions' },
+                  !isDef
+                    ? h('button', { type: 'button', className: 'nais-btn nais-btn-ghost nais-btn-sm', onClick: () => void handleSetDefault(preset.id) }, t('presets.setDefault'))
+                    : null,
+                  h('button', { type: 'button', className: 'nais-btn nais-btn-ghost nais-btn-sm', onClick: () => startEdit(preset) }, t('presets.edit')),
+                  h('button', { type: 'button', className: 'nais-btn nais-btn-ghost nais-btn-sm', onClick: () => startDuplicate(preset) }, t('presets.duplicate')),
+                  preset.id !== 'none'
+                    ? h('button', {
+                        type: 'button',
+                        className: 'nais-btn nais-btn-ghost nais-btn-sm nais-btn-danger',
+                        onBlur: () => { if (confirmDeleteId === preset.id) setConfirmDeleteId(''); },
+                        onClick: () => void handleDelete(preset.id),
+                      }, confirmDeleteId === preset.id ? t('presets.confirmDelete') : t('presets.delete'))
+                    : null
+                )
+              )
+            );
 
-          if (editing && !editing.id && editing._afterId === preset.id) {
-            return h(React.Fragment, { key: preset.id }, cardEl, renderEditCard());
-          }
-          return cardEl;
-        })
+            if (editing && !editing.id && editing._afterId === preset.id) {
+              return h(React.Fragment, { key: preset.id }, cardEl, renderEditCard());
+            }
+            return cardEl;
+          })
+        )
       );
     }
 
