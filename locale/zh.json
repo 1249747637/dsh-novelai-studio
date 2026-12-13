@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "NovelAI 绘图台",
-    "description": "在左侧导航栏独立工作台、AI 回复卡片或右侧边栏中协同编辑与生成 NovelAI V5/V4.5 图片。支持正文紧凑横排卡片原地出图、按需即用即毁的本地 WebGPU Waifu2x（swin_unet_v3）2x 无损元数据超分、NAI 权重语法高亮、悬浮 2D 角色站位画板、导入 PNG 原图反推、图生图（Img2Img）与精准参考（Precise Reference）、大容量画廊多目录定位与星标筛选，以及官方与第三方 API 端点自由切换。"
+    "description": "在左侧导航栏独立工作台、AI 回复卡片或右侧边栏中协同编辑与生成 NovelAI V5/V4.5 图片。支持正文紧凑横排卡片原地出图、按需即用即毁的本地 WebGPU Waifu2x（swin_unet_v3）2x 无损元数据超分、NAI 权重语法高亮、悬浮 2D 角色站位画板、导入 PNG/WebP 原图反推、图生图（Img2Img）与精准参考（Precise Reference）、大容量画廊隐私遮罩与多目录定位，以及官方与第三方 API 端点自由切换。"
   }
 }

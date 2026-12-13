@@ -307,8 +307,8 @@ window.__ModuleLoader__.load({
         'coords.reset': '重置站位',
         'coords.tip': '分离站位开启坐标可防串色；拥抱/贴身交互建议关闭坐标以避免肢体畸变',
         'png.import': '导入原图反推',
-        'png.imported': '已从 PNG 原图导入提示词与参数',
-        'png.onlyPng': '请选择 PNG 原图',
+        'png.imported': '已从原图导入提示词与参数',
+        'png.onlyPng': '请选择 PNG 或 WebP 原图',
       },
       en: {
         'brand.title': 'NovelAI Studio',
@@ -572,16 +572,16 @@ window.__ModuleLoader__.load({
         'coords.openBoard': 'Position board',
         'coords.reset': 'Reset positions',
         'coords.tip': 'Enable coordinates for separated characters to reduce color bleed; disable for hugs or close interactions to avoid limb distortion.',
-        'png.import': 'Import original PNG',
-        'png.imported': 'Imported prompts and parameters from the original PNG',
-        'png.onlyPng': 'Please select an original PNG',
+        'png.import': 'Import original image',
+        'png.imported': 'Imported prompts and parameters from original image',
+        'png.onlyPng': 'Please select an original PNG or WebP image',
       },
     };
 
     const STYLE_CSS = `
 .nais-hl-wrap { position: relative; width: 100%; min-width: 0; border-radius: 9px; background: var(--dsw-alias-bg-base); }
 .nais-hl-wrap .nais-hl-backdrop, .nais-hl-wrap .nais-hl-textarea {
-  font-family: inherit; font-size: 12.5px; line-height: 1.5; padding: 7px 10px;
+  font-family: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.55; padding: 7px 10px;
   border: 1px solid transparent; letter-spacing: normal; word-break: normal;
   font-kerning: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
   white-space: pre-wrap; overflow-wrap: break-word;
@@ -589,7 +589,9 @@ window.__ModuleLoader__.load({
 }
 .nais-hl-backdrop { position: absolute; inset: 0; margin: 0; pointer-events: none; color: var(--dsw-alias-label-primary); overflow: hidden; }
 .nais-hl-wrap .nais-hl-textarea { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); overflow-x: hidden; overflow-y: auto; }
-.nais-hl-textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
+.nais-hl-textarea::placeholder { color: var(--dsw-alias-label-tertiary); font-weight: 400; }
+.nais-input.nais-char-negative { font-size: 14px; font-weight: 600; }
+.nais-char-negative::placeholder { font-weight: 400; }
 .nais-hl-textarea::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent); color: transparent; }
 .nais-hl-weight { background: rgba(199,150,49,.13); }
 .nais-hl-prefix { color: var(--dsw-alias-brand-primary); font-weight: inherit; }
@@ -4708,7 +4710,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
 
       const importPng = async (file) => {
         if (!file || importingPng || generating) return;
-        if (file.type !== 'image/png' && !/\.png$/i.test(file.name)) { setErrorMsg(t('png.onlyPng')); return; }
+        if (!['image/png', 'image/webp'].includes(file.type) && !/\.(png|webp)$/i.test(file.name)) { setErrorMsg(t('png.onlyPng')); return; }
         const epoch = draftEpochRef.current;
         setImportingPng(true); setErrorMsg('');
         try {
@@ -4825,7 +4827,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
               h('div', { className: 'nais-row' },
                 h('span', { className: 'nais-muted', style: { fontVariantNumeric: 'tabular-nums' } }, `${prompt.length} ${t('card.charsCount')}`),
                 h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: importingPng || generating, onClick: () => pngInputRef.current?.click() }, importingPng ? h('span', { className: 'nais-refresh-spin' }, h(RefreshIcon, { size: 12 })) : null, t('png.import')),
-                h('input', { type: 'file', accept: 'image/png', ref: pngInputRef, style: { display: 'none' }, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importPng(file); } })
+                h('input', { type: 'file', accept: 'image/png,image/webp,.png,.webp', ref: pngInputRef, style: { display: 'none' }, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importPng(file); } })
               )
             ),
             h(HighlightedTextarea, {
@@ -4917,7 +4919,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                     }),
                     h('input', {
                       type: 'text',
-                      className: 'nais-input',
+                      className: 'nais-input nais-char-negative',
                       disabled: isV5Medium,
                       value: ch.uc || '',
                       spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off',

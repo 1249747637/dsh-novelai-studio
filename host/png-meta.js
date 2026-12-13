@@ -3,7 +3,7 @@ import { inflateSync, gunzipSync } from 'node:zlib';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_TEXT_BYTES = 8 * 1024 * 1024;
 const MAX_PIXEL_BYTES = 256 * 1024 * 1024;
-const NO_METADATA = '未在该 PNG 图片中检测到 NovelAI 提示词元数据（可能已被压缩或转换为非原图）';
+const NO_METADATA = '未在该图片中检测到 NovelAI 提示词元数据（可能已被压缩或转换为非原图）';
 
 export function crc32(typeAndDataBuf) {
   let crc = 0xffffffff;
@@ -242,6 +242,139 @@ function parseComment(raw) {
   } catch { return {}; }
 }
 
+export function parseExifTiff(exifBuf) {
+  if (!Buffer.isBuffer(exifBuf)) return {};
+  const tiff = exifBuf.subarray(0, 6).equals(Buffer.from('Exif\0\0')) ? exifBuf.subarray(6) : exifBuf;
+  if (tiff.length < 8) return {};
+  const order = tiff.toString('ascii', 0, 2);
+  if (order !== 'MM' && order !== 'II') return {};
+  const be = order === 'MM';
+  const u16 = (offset) => be ? tiff.readUInt16BE(offset) : tiff.readUInt16LE(offset);
+  const u32 = (offset) => be ? tiff.readUInt32BE(offset) : tiff.readUInt32LE(offset);
+  if (u16(2) !== 42) return {};
+  const sizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+  const trim = (text) => text.replace(/\0+$/, '');
+  function entries(offset) {
+    if (offset < 8 || offset > tiff.length - 2) return null;
+    const count = u16(offset);
+    if (count > 512 || count * 12 + 6 > tiff.length - offset) return null;
+    const result = [];
+    for (let i = 0; i < count; i += 1) {
+      const entry = offset + 2 + i * 12;
+      const type = u16(entry + 2);
+      const length = sizes[type] * u32(entry + 4);
+      if (!length || length > MAX_TEXT_BYTES) continue;
+      const start = length <= 4 ? entry + 8 : u32(entry + 8);
+      if (start > tiff.length || length > tiff.length - start) continue;
+      result.push({ tag: u16(entry), type, data: tiff.subarray(start, start + length) });
+    }
+    return result;
+  }
+  const ifd0Offset = u32(4);
+  const ifd0 = entries(ifd0Offset);
+  if (!ifd0) return {};
+  const chunks = {};
+  let userComment = '', exifOffset;
+  for (const { tag, type, data } of ifd0) {
+    const key = { 0x010e: 'Description', 0x0131: 'Software', 0x010d: 'Title', 0x013b: 'Artist' }[tag];
+    if (key) chunks[key] = trim(data.toString('utf8'));
+    else if (tag === 0x9c9c) userComment = trim(data.toString('utf16le'));
+    else if (tag === 0x8769 && type === 4 && data.length === 4) {
+      exifOffset = be ? data.readUInt32BE(0) : data.readUInt32LE(0);
+    }
+  }
+  if (/NovelAI/i.test(chunks.Software) && !chunks.Source) chunks.Source = chunks.Software;
+  // Follow only this one pointer, never next-IFD chains or recursive pointers.
+  for (const { tag, data } of exifOffset !== undefined && exifOffset !== ifd0Offset ? entries(exifOffset) || [] : []) {
+    if (tag !== 0x9286) continue;
+    const prefix = data.toString('latin1', 0, 8);
+    let text;
+    if (data.length >= 8 && (prefix === 'ASCII\0\0\0' || prefix === '\0\0\0\0\0\0\0\0')) {
+      text = data.subarray(8).toString('utf8');
+    } else if (data.length >= 8 && prefix === 'UNICODE\0') {
+      let payload = data.subarray(8);
+      const bigEndian = (payload[0] === 0xfe && payload[1] === 0xff)
+        || (be && !(payload[0] === 0xff && payload[1] === 0xfe));
+      // Copy before swapping so parsing never mutates the caller's image buffer.
+      if (bigEndian) payload = Buffer.from(payload.subarray(0, payload.length - (payload.length & 1))).swap16();
+      text = payload.toString('utf16le').replace(/^﻿/, '');
+    } else {
+      text = data.toString('utf8');
+    }
+    if (trim(text)) userComment = trim(text);
+  }
+  return { chunks, userComment };
+}
+
+function isWebp(buffer) {
+  return Buffer.isBuffer(buffer) && buffer.length >= 12
+    && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+}
+
+function readXmpComment(data) {
+  if (data.length > MAX_TEXT_BYTES) return '';
+  const text = data.toString('utf8').replace(/&(?:quot|apos|lt|gt|amp);/g, (entity) => ({
+    '&quot;': '"', '&apos;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&',
+  })[entity]);
+  // XMP may carry the whole dictionary or the generation JSON in an XML text node.
+  const candidates = [text, ...Array.from(text.matchAll(/>([^<>]+)</g), (match) => match[1])];
+  for (const candidate of candidates) {
+    const start = candidate.indexOf('{'), end = candidate.lastIndexOf('}');
+    if (start < 0 || end < start) continue;
+    const raw = candidate.slice(start, end + 1);
+    const info = parseComment(raw);
+    if (info.Comment !== undefined || typeof info.prompt === 'string' || info.v4_prompt?.caption) return raw;
+  }
+  return '';
+}
+
+export function parseWebpChunks(buffer) {
+  if (!isWebp(buffer)) throw new Error('文件不是有效的 WebP 图片');
+  const chunks = Object.create(null);
+  let width = 0, height = 0, userComment = '', xmpComment = '';
+  const end = Math.min(buffer.length, 8 + buffer.readUInt32LE(4));
+  for (let offset = 12; offset + 8 <= end;) {
+    const fourcc = buffer.toString('ascii', offset, offset + 4);
+    const len = buffer.readUInt32LE(offset + 4);
+    if (len > end - offset - 8) break;
+    const data = buffer.subarray(offset + 8, offset + 8 + len);
+    offset += 8 + len + (len & 1);
+    if (fourcc === 'VP8X' && len >= 10) {
+      width = 1 + data.readUIntLE(4, 3);
+      height = 1 + data.readUIntLE(7, 3);
+    } else if (fourcc === 'VP8 ' && !width && len >= 10 && data[3] === 0x9d && data[4] === 0x01 && data[5] === 0x2a) {
+      width = data.readUInt16LE(6) & 0x3fff;
+      height = data.readUInt16LE(8) & 0x3fff;
+    } else if (fourcc === 'VP8L' && !width && len >= 5 && data[0] === 0x2f) {
+      const bits = data.readUInt32LE(1);
+      width = (bits & 0x3fff) + 1;
+      height = ((bits >>> 14) & 0x3fff) + 1;
+    } else if (fourcc === 'EXIF') {
+      const exif = parseExifTiff(data);
+      Object.assign(chunks, exif.chunks);
+      if (exif.userComment) userComment = exif.userComment;
+    } else if (fourcc === 'XMP ' && !userComment && !chunks.Comment && !xmpComment) {
+      xmpComment = readXmpComment(data);
+    }
+  }
+  userComment ||= xmpComment;
+  const info = parseComment(userComment);
+  if (info.Comment !== undefined) {
+    for (const key of ['Description', 'Title', 'Software', 'Source']) {
+      if (typeof info[key] === 'string') chunks[key] = info[key];
+    }
+    chunks.Comment = typeof info.Comment === 'string' ? info.Comment : JSON.stringify(info.Comment);
+  } else if (userComment) {
+    chunks.Comment = userComment;
+  }
+  return { chunks, ihdr: { width: width || 832, height: height || 1216 }, source: 'webp-exif' };
+}
+
+export function parseWebpMetadata(buffer) {
+  if (!isWebp(buffer)) throw new Error('文件不是有效的 WebP 图片');
+  return parseNovelAiPngMetadata(buffer);
+}
+
 export function inferNovelAiModel(value) {
   if (typeof value !== 'string') return undefined;
   if (/nai-diffusion-5(?:-full)?-medium|\bv5\b.*\bmedium\b/i.test(value)) return 'nai-diffusion-5-full-medium';
@@ -274,18 +407,22 @@ export function normalizeNovelAiMetadata(comment, chunks, ihdr) {
       sampler: comment.sampler, noiseSchedule: comment.noise_schedule, seed: comment.seed,
       useCoords: Boolean(comment.v4_prompt?.use_coords ?? comment.use_coords),
       varietyPlus: Boolean(comment.skip_cfg_above_sigma),
-      qualityToggle: typeof comment.qualityToggle === 'boolean' ? comment.qualityToggle : true,
-      ucPreset: typeof comment.ucPreset === 'number' ? comment.ucPreset : undefined,
-      model: inferNovelAiModel(comment.model) ?? inferNovelAiModel(chunks.Source),
+      qualityToggle: typeof comment.qualityToggle === 'boolean' ? comment.qualityToggle : (typeof comment.tag_hint_qt === 'number' ? comment.tag_hint_qt !== 0 : true),
+      ucPreset: typeof comment.ucPreset === 'number' ? comment.ucPreset : ({ 0: 4, 2: 0, 3: 1, 4: 3, 5: 2 }[comment.tag_hint_uc_preset]),
+      model: inferNovelAiModel(comment.model) ?? inferNovelAiModel(comment.model_name) ?? inferNovelAiModel(chunks.Source) ?? inferNovelAiModel(chunks.Software),
     },
   };
 }
 
 export function parseNovelAiPngMetadata(buffer) {
-  const { chunks, ihdr, idat } = parsePngChunks(buffer);
-  let source = 'chunk';
+  const webp = isWebp(buffer);
+  if (!webp && !(Buffer.isBuffer(buffer) && buffer.subarray(0, 8).equals(PNG_SIGNATURE))) {
+    throw new Error('仅支持 PNG 或 WebP 格式的原图');
+  }
+  const { chunks, ihdr, idat } = webp ? parseWebpChunks(buffer) : parsePngChunks(buffer);
+  let source = webp ? 'exif' : 'chunk';
   let raw = chunks.Comment;
-  if (!raw) {
+  if (!raw && !webp) {
     let stealth = null;
     try { stealth = readStealthMetadata(ihdr, idat); } catch {}
     if (stealth) {

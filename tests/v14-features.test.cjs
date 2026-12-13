@@ -131,6 +131,191 @@ test('PNG metadata parser reads tEXt, zTXt, and NovelAI stealth_pngcomp alpha LS
   assert.throws(() => parseNovelAiPngMetadata(buildTextPng(16, 16, [])), /NovelAI/);
 });
 
+function makeWebpChunk(type, data) {
+  const header = Buffer.alloc(8);
+  header.write(type, 0, 4, 'ascii');
+  header.writeUInt32LE(data.length, 4);
+  return Buffer.concat([header, data, Buffer.alloc(data.length & 1)]);
+}
+
+function buildWebp(chunks) {
+  const body = Buffer.concat([Buffer.from('WEBP'), ...chunks]);
+  const header = Buffer.alloc(8);
+  header.write('RIFF');
+  header.writeUInt32LE(body.length, 4);
+  return Buffer.concat([header, body]);
+}
+
+function buildExif(payload, { be = true, prefix = false, xpComment = '' } = {}) {
+  const fields = [
+    [0x010e, 2, Buffer.from('ASCII-escaped description\\u732b\0')],
+    [0x0131, 2, Buffer.from('NovelAI Diffusion V5 0ADF9AB7\0')],
+    [0x010d, 2, Buffer.from('Art\0')], // Inline ASCII value.
+    [0x013b, 2, Buffer.from('Test artist\0')],
+    ...(xpComment ? [[0x9c9c, 1, Buffer.from(`${xpComment}\0`, 'utf16le')]] : []),
+    [0x8769, 4, Buffer.alloc(4)],
+  ];
+  const subOffset = 8 + 2 + fields.length * 12 + 4;
+  let nextData = subOffset + 2 + 12 + 4;
+  const tiff = Buffer.alloc(nextData + fields.reduce((n, [, , data]) => n + data.length, 0) + payload.length);
+  const u16 = (n, offset) => be ? tiff.writeUInt16BE(n, offset) : tiff.writeUInt16LE(n, offset);
+  const u32 = (n, offset) => be ? tiff.writeUInt32BE(n, offset) : tiff.writeUInt32LE(n, offset);
+  tiff.write(be ? 'MM' : 'II');
+  u16(42, 2); u32(8, 4); u16(fields.length, 8);
+  function writeEntry(offset, tag, type, data) {
+    u16(tag, offset); u16(type, offset + 2);
+    u32(type === 4 ? 1 : data.length, offset + 4);
+    if (tag === 0x8769) u32(subOffset, offset + 8);
+    else if (data.length <= 4) data.copy(tiff, offset + 8);
+    else { u32(nextData, offset + 8); data.copy(tiff, nextData); nextData += data.length; }
+  }
+  fields.forEach(([tag, type, data], i) => writeEntry(10 + i * 12, tag, type, data));
+  u16(1, subOffset);
+  writeEntry(subOffset + 2, 0x9286, 7, payload);
+  return prefix ? Buffer.concat([Buffer.from('Exif\0\0'), tiff]) : tiff;
+}
+
+function webpDimensions() {
+  const data = Buffer.alloc(10);
+  data[0] = 8; // EXIF flag.
+  data.writeUIntLE(831, 4, 3); data.writeUIntLE(1215, 7, 3);
+  return makeWebpChunk('VP8X', data);
+}
+
+const webpSampleComment = {
+  model_name: 'NovelAI Diffusion V5', tag_hint_qt: 1, tag_hint_uc_preset: 2,
+  seed: 123456789, steps: 23, scale: 5.5, cfg_rescale: 0.15,
+  sampler: 'k_euler_ancestral', noise_schedule: 'karras',
+  v4_prompt: { use_coords: true, caption: { base_caption: '2girls, 猫, café', char_captions: [
+    { char_caption: 'blonde hair', centers: [{ x: 0.25, y: 0.5 }] },
+    { char_caption: 'black hair', centers: [{ x: 0.75, y: 0.5 }] },
+  ] } },
+  v4_negative_prompt: { caption: { base_caption: 'lowres', char_captions: [
+    { char_caption: 'glasses' }, { char_caption: 'hat' },
+  ] } },
+};
+
+function assertWebpSample(parsed) {
+  assert.equal(parsed.found, true);
+  assert.equal(parsed.source, 'exif');
+  assert.deepEqual(parsed.rawComment, webpSampleComment);
+  assert.equal(parsed.draft.prompt, '2girls, 猫, café');
+  assert.equal(parsed.draft.negativePrompt, 'lowres');
+  assert.equal(parsed.draft.characters.length, 2);
+  assert.equal(parsed.draft.characters[0].prompt, 'blonde hair');
+  assert.equal(parsed.draft.characters[0].uc, 'glasses');
+  assert.equal(parsed.draft.characters[1].uc, 'hat');
+  assert.deepEqual(parsed.draft.characters[1].center, { x: 0.75, y: 0.5 });
+  assert.deepEqual(parsed.draft.params, {
+    width: 832, height: 1216, steps: 23, scale: 5.5, cfgRescale: 0.15,
+    sampler: 'k_euler_ancestral', noiseSchedule: 'karras', seed: 123456789,
+    useCoords: true, varietyPlus: false, qualityToggle: true, ucPreset: 0, model: 'nai-diffusion-5-full',
+  });
+}
+
+test('WebP imports big-endian NovelAI V5 EXIF with multi-character prompts and clean UTF-8 descriptions', async () => {
+  const { parseNovelAiPngMetadata, parseWebpMetadata, parseWebpChunks } = await import('../host/png-meta.js');
+  for (const comment of [JSON.stringify(webpSampleComment), webpSampleComment]) {
+    const info = { Description: '猫, café', Software: 'NovelAI', Source: 'NovelAI Diffusion V5 0ADF9AB7', Title: 'WebP art', Comment: comment };
+    const exif = buildExif(Buffer.from(`ASCII\0\0\0${JSON.stringify(info)}\0`));
+    const webp = buildWebp([webpDimensions(), makeWebpChunk('JUNK', Buffer.from('odd')), makeWebpChunk('EXIF', exif)]);
+    const unpacked = parseWebpChunks(webp);
+    assert.equal(unpacked.source, 'webp-exif');
+    assert.equal(unpacked.chunks.Description, '猫, café');
+    assert.equal(unpacked.chunks.Software, 'NovelAI');
+    assert.equal(unpacked.chunks.Title, 'WebP art');
+    assert.equal(unpacked.chunks.Artist, 'Test artist');
+    assertWebpSample(parseNovelAiPngMetadata(webp));
+    assertWebpSample(parseWebpMetadata(webp));
+  }
+});
+
+test('EXIF supports either TIFF byte order, optional Exif prefix, charset prefixes and XPComment fallback', async () => {
+  const { parseExifTiff } = await import('../host/png-meta.js');
+  const json = JSON.stringify({ prompt: '猫, café', steps: 23 });
+  for (const be of [false, true]) {
+    const unicode = Buffer.from(`${json}\0`, 'utf16le');
+    for (const payload of [
+      Buffer.from(`${json}\0`), Buffer.from(`ASCII\0\0\0${json}\0`),
+      Buffer.concat([Buffer.alloc(8), Buffer.from(`${json}\0`)]),
+      Buffer.concat([Buffer.from('UNICODE\0'), be ? Buffer.from(unicode).swap16() : unicode]),
+      Buffer.concat([Buffer.from('UNICODE\0'), Buffer.from([0xff, 0xfe]), unicode]),
+      Buffer.concat([Buffer.from('UNICODE\0'), Buffer.from([0xfe, 0xff]), Buffer.from(unicode).swap16()]),
+    ]) {
+      for (const prefix of [false, true]) {
+        const exif = buildExif(payload, { be, prefix, xpComment: 'fallback' });
+        const original = Buffer.from(exif);
+        const parsed = parseExifTiff(exif);
+        assert.equal(parsed.userComment, json);
+        assert.equal(parsed.chunks.Source, 'NovelAI Diffusion V5 0ADF9AB7');
+        assert.equal(parsed.chunks.Title, 'Art');
+        assert.deepEqual(exif, original, 'Unicode decoding must not mutate source bytes');
+      }
+    }
+    assert.equal(parseExifTiff(buildExif(Buffer.alloc(0), { be, xpComment: json })).userComment, json);
+  }
+});
+
+test('WebP handles VP8/VP8L dimensions, XMP fallback, EXIF precedence and malformed containers safely', async () => {
+  const { parseNovelAiPngMetadata, parseWebpChunks, parseExifTiff } = await import('../host/png-meta.js');
+  const vp8 = Buffer.alloc(10);
+  vp8.set([0x9d, 0x01, 0x2a], 3); vp8.writeUInt16LE(640, 6); vp8.writeUInt16LE(480, 8);
+  const vp8l = Buffer.alloc(5);
+  vp8l[0] = 0x2f; vp8l.writeUInt32LE(639 | (479 << 14), 1);
+  const xmp = makeWebpChunk('XMP ', Buffer.from('<rdf:Description><rdf:li>{&quot;Comment&quot;:{&quot;prompt&quot;:&quot;XMP prompt&quot;}}</rdf:li></rdf:Description>'));
+  for (const chunk of [makeWebpChunk('VP8 ', vp8), makeWebpChunk('VP8L', vp8l)]) {
+    const parsed = parseNovelAiPngMetadata(buildWebp([chunk, xmp]));
+    assert.equal(parsed.draft.params.width, 640); assert.equal(parsed.draft.params.height, 480);
+    assert.equal(parsed.draft.prompt, 'XMP prompt');
+  }
+  const exif = makeWebpChunk('EXIF', buildExif(Buffer.from(JSON.stringify(webpSampleComment))));
+  for (const chunks of [[xmp, exif], [exif, xmp]]) assertWebpSample(parseNovelAiPngMetadata(buildWebp(chunks)));
+  assert.equal(parseNovelAiPngMetadata(buildWebp([makeWebpChunk('XMP ', Buffer.from('<Comment>{"prompt":"raw JSON"}</Comment>'))])).draft.prompt, 'raw JSON');
+  for (const bad of [null, Buffer.alloc(0), Buffer.from('Exif\0\0'), Buffer.from('MM\0*\xff\xff\xff\xff')]) {
+    assert.deepEqual(parseExifTiff(bad), {});
+  }
+  const valid = buildExif(Buffer.from('{"prompt":"test"}'));
+  for (let length = 0; length < valid.length; length++) assert.doesNotThrow(() => parseExifTiff(valid.subarray(0, length)));
+  const countOverflow = Buffer.from(valid); countOverflow.writeUInt16BE(513, 8);
+  assert.deepEqual(parseExifTiff(countOverflow), {});
+  const invalidValueOffset = Buffer.from(valid); invalidValueOffset.writeUInt32BE(0xffffffff, 18);
+  assert.doesNotThrow(() => parseExifTiff(invalidValueOffset));
+  const truncated = makeWebpChunk('EXIF', Buffer.from('short')); truncated.writeUInt32LE(0xffffffff, 4);
+  assert.deepEqual(parseWebpChunks(buildWebp([truncated])).ihdr, { width: 832, height: 1216 });
+  assert.throws(() => parseNovelAiPngMetadata(buildWebp([truncated])), /NovelAI/);
+  assert.throws(() => parseNovelAiPngMetadata(Buffer.from('GIF89a')), /PNG 或 WebP/);
+  assert.throws(() => parseNovelAiPngMetadata(null), /PNG 或 WebP/);
+});
+
+test('NovelAI metadata normalization honors explicit parameters before V5 tag hints and model fallbacks', async () => {
+  const { normalizeNovelAiMetadata } = await import('../host/png-meta.js');
+  const normalize = (comment, chunks = {}) => normalizeNovelAiMetadata(comment, chunks, { width: 832, height: 1216 }).params;
+  for (const [hint, preset] of [[0, 4], [2, 0], [3, 1], [4, 3], [5, 2], [99, undefined]]) {
+    assert.equal(normalize({ tag_hint_uc_preset: hint }).ucPreset, preset);
+  }
+  assert.equal(normalize({ ucPreset: 3, tag_hint_uc_preset: 2 }).ucPreset, 3);
+  assert.equal(normalize({ tag_hint_qt: 0 }).qualityToggle, false);
+  assert.equal(normalize({ qualityToggle: false, tag_hint_qt: 1 }).qualityToggle, false);
+  assert.equal(normalize({ qualityToggle: true, tag_hint_qt: 0 }).qualityToggle, true);
+  assert.equal(normalize({}).qualityToggle, true);
+  assert.equal(normalize({ model_name: 'NovelAI Diffusion V5' }).model, 'nai-diffusion-5-full');
+  assert.equal(normalize({ model: 'nai-diffusion-4-5-curated', model_name: 'NovelAI Diffusion V5' }).model, 'nai-diffusion-4-5-curated');
+  assert.equal(normalize({}, { Software: 'NovelAI Diffusion V5' }).model, 'nai-diffusion-5-full');
+  assert.equal(normalize({}, { Source: 'NovelAI Diffusion V4.5', Software: 'NovelAI Diffusion V5' }).model, 'nai-diffusion-4-5-full');
+});
+
+const localWebpPath = process.env.NAI_TEST_WEBP_PATH || path.join(os.homedir(), 'Desktop', '152066287_p1.webp');
+test('WebP imports the local original NovelAI V5 image when available', { skip: !fs.existsSync(localWebpPath) && 'Local WebP fixture is not present' }, async () => {
+  const { parseNovelAiPngMetadata } = await import('../host/png-meta.js');
+  const parsed = parseNovelAiPngMetadata(fs.readFileSync(localWebpPath));
+  assert.equal(parsed.found, true);
+  assert.equal(parsed.source, 'exif');
+  assert.equal(parsed.draft.params.model, 'nai-diffusion-5-full');
+  assert.ok(parsed.draft.prompt.length > 0);
+  assert.ok(Number.isFinite(parsed.draft.params.seed));
+  assert.ok(parsed.draft.params.steps > 0);
+});
+
 test('StudioStore supports large history, protects starred images, and cleans unstarred items', async () => {
   const { StudioStore, MAX_HISTORY, MAX_DRAFTS } = await import('../host/store.js');
   assert.ok(MAX_HISTORY >= 2000);
@@ -517,6 +702,28 @@ test('V5 precise references use transparent closest-bucket cover crop; V4.5 reta
   }
 });
 
+test('Studio prompt typography shares larger semibold metrics and import accepts original PNG/WebP images', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const studio = mountStudioClient();
+  try {
+    const shared = studio.css.match(/\.nais-hl-wrap \.nais-hl-backdrop,\s*\.nais-hl-wrap \.nais-hl-textarea\s*\{([^}]+)\}/)?.[1];
+    assert.ok(shared, 'backdrop and textarea must share one typography rule');
+    assert.match(shared, /font-size:\s*14\.5px;/);
+    assert.match(shared, /font-weight:\s*600;/);
+    assert.match(shared, /line-height:\s*1\.55;/);
+    assert.match(studio.css, /\.nais-hl-prefix\s*\{[^}]*font-weight:\s*inherit;/);
+    assert.match(studio.css, /\.nais-hl-textarea::placeholder\s*\{[^}]*font-weight:\s*400;/);
+    assert.match(studio.css, /\.nais-char-negative\s*\{[^}]*font-size:\s*14px;[^}]*font-weight:\s*600;/);
+    assert.match(studio.css, /\.nais-char-negative::placeholder\s*\{[^}]*font-weight:\s*400;/);
+    assert.match(clientSrc, /accept:\s*'image\/png,image\/webp,\.png,\.webp'/);
+    assert.ok(clientSrc.includes("!['image/png', 'image/webp'].includes(file.type) && !/\\.(png|webp)$/i.test(file.name)"));
+    assert.equal(studio.dicts.zh['png.onlyPng'], '请选择 PNG 或 WebP 原图');
+    assert.equal(studio.dicts.zh['png.imported'], '已从原图导入提示词与参数');
+    assert.equal(studio.dicts.en['png.onlyPng'], 'Please select an original PNG or WebP image');
+    assert.equal(studio.dicts.en['png.imported'], 'Imported prompts and parameters from original image');
+  } finally { studio.dispose(); }
+});
+
 test('HighlightedTextarea disables spellcheck, keeps 1:1 glyph metrics for caret alignment, and previews use large transparent nav zones', () => {
   const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
   assert.ok(clientSrc.includes('spellCheck: false'), 'prompt inputs must disable browser spellcheck wavy lines');
@@ -677,4 +884,11 @@ test('PresetsPanel renders a compact cover-first multi-column grid with single-l
   const bodyIdx = panelSrc.indexOf("'nais-preset-body'");
   assert.ok(heroIdx > 0 && bodyIdx > heroIdx, 'cover hero must render above compact info body');
   assert.ok(panelSrc.includes("'nais-preset-snippets'"), 'preset cards must render truncated prompt snippets');
+});
+
+test('Studio prompt editors use 14.5px semibold (600) typography identically across backdrop and textarea and accept WebP imports', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  assert.ok(/\.nais-hl-wrap \.nais-hl-backdrop,\s*\.nais-hl-wrap \.nais-hl-textarea\s*\{[\s\S]*?font-size:\s*14\.5px;[\s\S]*?font-weight:\s*600;/m.test(clientSrc));
+  assert.ok(/\.nais-hl-prefix\s*\{[^}]*font-weight:\s*inherit;/m.test(clientSrc));
+  assert.ok(clientSrc.includes("accept: 'image/png,image/webp,.png,.webp'"));
 });
