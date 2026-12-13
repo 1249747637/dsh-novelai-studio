@@ -25,6 +25,7 @@ import { parseNovelAiPngMetadata, transplantPngMetadata } from './host/png-meta.
 import { createWaifu2xCache, ORT_ASSETS } from './host/waifu2x.js';
 import { detectImageType } from './host/zip.js';
 import { createGenerationGate } from './host/generation-gate.js';
+import { startLocalBridgeServer } from './host/bridge.js';
 
 export const name = 'novelai-studio';
 
@@ -282,6 +283,19 @@ function createStudioService(ctx) {
   async function getPublicState() {
     const state = await store.ensureLoaded();
     const endpoints = await decorateEndpoints(state.endpoints);
+    const recentDrafts = Object.values(state.drafts || {})
+      .filter((d) => d && d.id && (d.title || d.prompt || (d.characters && d.characters.length) || (d.imageIds && d.imageIds.length)))
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .slice(0, 20)
+      .map((d) => ({
+        id: d.id,
+        title: d.title || '',
+        promptPreview: String(d.prompt || '').slice(0, 48),
+        presetId: d.presetId || 'none',
+        imageCount: Array.isArray(d.imageIds) ? d.imageIds.length : 0,
+        source: d.source || '',
+        updatedAt: d.updatedAt || 0,
+      }));
     return {
       ok: true,
       activeEndpointId: state.activeEndpointId,
@@ -296,6 +310,7 @@ function createStudioService(ctx) {
       endpoints,
       presets: decoratePresets(state.presets),
       history: state.history,
+      recentDrafts,
       models: MODEL_CATALOG,
     };
   }
@@ -812,6 +827,21 @@ function createStudioService(ctx) {
 
 export function apply(ctx) {
   const service = createStudioService(ctx);
+
+  ctx.effect(() => {
+    let active = true;
+    let handle = null;
+    void startLocalBridgeServer({ service, dataDir: resolveDataDir(), defaultCwd: process.cwd() })
+      .then((h) => {
+        if (!active) void h.close();
+        else handle = h;
+      })
+      .catch((err) => console.warn('[novelai-studio] local bridge failed:', err));
+    return () => {
+      active = false;
+      if (handle) void handle.close();
+    };
+  }, 'novelai-studio: local bridge');
 
   // 1. Register carrier-neutral authenticated Fetch routes (works in both Web and Desktop Electron)
   ctx.inject(['connection'], (scope) => {

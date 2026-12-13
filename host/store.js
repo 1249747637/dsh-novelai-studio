@@ -471,6 +471,7 @@ export class StudioStore {
       params: normalizeParams(input.params, existing?.params || this.state.defaults),
       cwd: typeof input.cwd === 'string' && input.cwd ? input.cwd : (existing?.cwd || ''),
       sessionId: typeof input.sessionId === 'string' ? input.sessionId : (existing?.sessionId || ''),
+      source: typeof input.source === 'string' ? input.source.trim().slice(0, 32) : (existing?.source || ''),
       imageIds: Array.isArray(existing?.imageIds) ? [...existing.imageIds] : [],
       createdAt: existing?.createdAt || now,
       updatedAt: now,

@@ -169,6 +169,8 @@ window.__ModuleLoader__.load({
         'card.styleNegShort': '反',
         'card.noExtraStyle': '当前为纯手写模式，不追加固定画风词。',
         'card.newBlank': '清空',
+        'card.recentDrafts': '最近草稿…',
+        'card.unnamedDraft': '未命名草稿',
         'card.privacyBlur': '隐私遮罩',
         'presets.title': '画风预设库',
         'presets.subtitle': '配置可复用的固定正面/反向提示词与推荐参数，画图时一键切换',
@@ -435,6 +437,8 @@ window.__ModuleLoader__.load({
         'card.styleNegShort': 'Neg',
         'card.noExtraStyle': 'Raw prompt mode — no fixed style tags appended.',
         'card.newBlank': 'Clear',
+        'card.recentDrafts': 'Recent drafts…',
+        'card.unnamedDraft': 'Untitled draft',
         'card.privacyBlur': 'Privacy blur',
         'presets.title': 'Style Presets',
         'presets.subtitle': 'Reusable fixed positive/negative tags and optional parameter overrides',
@@ -2889,6 +2893,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         endpoints: [],
         presets: [],
         history: [],
+        recentDrafts: [],
         models: [
           { id: 'nai-diffusion-5-full', label: 'NAI Diffusion V5 Full', family: 'v5' },
           { id: 'nai-diffusion-5-full-medium', label: 'NAI Diffusion V5 Full (Medium)', family: 'v5-medium' },
@@ -2913,6 +2918,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       let pendingConfigPatch = null;
       let configMutationSeq = 0;
       let lastRefreshAt = 0;
+      let lastExternalFollowAt = Date.now();
       let historyMutationSeq = 0;
       let refreshRequestSeq = 0;
       const deletedImageIds = new Set();
@@ -3264,6 +3270,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
               nextHistory = [...localOnly, ...serverHistory];
             }
             nextHistory = nextHistory.filter((item) => !deletedImageIds.has(item.id));
+            const recentDrafts = Array.isArray(data.recentDrafts) ? data.recentDrafts : [];
             const nextState = {
               loaded: true,
               loading: false,
@@ -3284,10 +3291,22 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
               endpoints: data.endpoints || [],
               presets: data.presets || [],
               history: nextHistory,
+              recentDrafts,
               models: normalizeModelList(data.models, snapshot.models),
             };
             update(nextState);
             saveConfigCache(snapshot);
+            const latestRecent = recentDrafts[0];
+            if (latestRecent && latestRecent.source === 'antigravity' && Number(latestRecent.updatedAt) > lastExternalFollowAt) {
+              lastExternalFollowAt = Number(latestRecent.updatedAt);
+              const cur = snapshot.sidebarDraft;
+              const isClean = !cur || (!cur.prompt && !(cur.characters?.length));
+              if (isClean || cur.source === 'antigravity') {
+                void fetchDraft(latestRecent.id).then((res) => {
+                  if (res?.draft) focusInSidebar(res.draft, snapshot.sidebarTab || 'studio');
+                });
+              }
+            }
             return data;
           })
           .catch((err) => {
@@ -3352,7 +3371,10 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         if (!draft) return;
         const currentRev = snapshot.sidebarDraft?._syncRev;
         const workbenchKey = snapshot.sidebarDraft?._workbenchKey || snapshot.sidebarDraft?.id || '__blank';
-        const nextDraft = { ...draft, _syncRev: currentRev, _workbenchKey: workbenchKey };
+        const source = typeof draft.source === 'string'
+          ? draft.source
+          : (draft.id && draft.id === snapshot.sidebarDraft?.id ? snapshot.sidebarDraft?.source : undefined);
+        const nextDraft = { ...draft, ...(source ? { source } : {}), _syncRev: currentRev, _workbenchKey: workbenchKey };
         snapshot = { ...snapshot, sidebarDraft: nextDraft };
         writeStorageJson(LS_SIDEBAR_KEY, { ...nextDraft, _syncRev: undefined });
       }
@@ -6854,7 +6876,11 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         // Refresh latest gallery / presets / endpoints whenever panel mounts or becomes active
         useEffect(() => {
           bus.refreshIfStale(500);
-        }, []);
+          if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined;
+          const onFocus = () => bus.refreshIfStale(400);
+          window.addEventListener('focus', onFocus);
+          return () => window.removeEventListener('focus', onFocus);
+        }, [bus]);
 
         useEffect(() => {
           if (navParams?.tab) {
@@ -6964,6 +6990,26 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
             ),
             h('div', { className: 'nais-row', style: { gap: '10px' } },
               h(ToggleSwitch, { checked: Boolean(snap.privacyBlur), onChange: (v) => bus.setPrivacyBlur(v), label: t('card.privacyBlur') }),
+              activeTab === 'studio' && (snap.recentDrafts || []).length > 0
+                ? h('select', {
+                    className: 'nais-select nais-select-inline',
+                    style: { maxWidth: '185px' },
+                    value: snap.recentDrafts.some((d) => d.id === sidebarDraft.id) ? sidebarDraft.id : '',
+                    'aria-label': t('card.recentDrafts'),
+                    onChange: (e) => {
+                      const id = e.target.value;
+                      if (!id) return;
+                      void bus.fetchDraft(id).then((res) => {
+                        if (res?.draft) bus.focusInSidebar(res.draft, 'studio');
+                      });
+                    },
+                  },
+                    h('option', { value: '' }, `${t('card.recentDrafts')} (${snap.recentDrafts.length})`),
+                    snap.recentDrafts.map((d) => h('option', { key: d.id, value: d.id },
+                      `${d.source === 'antigravity' ? '[AGY] ' : ''}${d.title || d.promptPreview || t('card.unnamedDraft')}${d.imageCount > 0 ? ` (${d.imageCount})` : ''}`
+                    ))
+                  )
+                : null,
               activeTab === 'studio'
                 ? h('button', {
                     type: 'button',

@@ -11,6 +11,7 @@ Thumbs.db
 *.pem
 state.json
 state.json.*
+bridge.json
 .credentials*
 novelai-outputs/
 outputs/
