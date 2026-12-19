@@ -449,6 +449,28 @@ function createStudioService(ctx) {
     return { ok: true, imported, presets: decoratePresets(state.presets) };
   }
 
+  async function reorderPresets(ids) {
+    const state = await store.ensureLoaded();
+    if (!Array.isArray(ids) || ids.length === 0) throw new Error('排序列表不能为空');
+    const byId = new Map(state.presets.map((p) => [p.id, p]));
+    const next = [];
+    const seen = new Set();
+    for (const rawId of ids) {
+      if (typeof rawId !== 'string' || seen.has(rawId)) continue;
+      const item = byId.get(rawId);
+      if (item) {
+        seen.add(rawId);
+        next.push(item);
+      }
+    }
+    for (const item of state.presets) {
+      if (!seen.has(item.id)) next.push(item);
+    }
+    state.presets = next;
+    await store.persist();
+    return { ok: true, presets: decoratePresets(state.presets) };
+  }
+
   async function upsertEndpoint(raw) {
     const state = await store.ensureLoaded();
     const existing = typeof raw?.id === 'string' ? state.endpoints.find((e) => e.id === raw.id) : null;
@@ -807,6 +829,7 @@ function createStudioService(ctx) {
     readPresetCover,
     deletePreset,
     importPresets,
+    reorderPresets,
     upsertEndpoint,
     deleteEndpoint,
     selectEndpoint,
@@ -985,6 +1008,11 @@ export function apply(ctx) {
     reg('/presets/import', ['POST'], async (request) => {
       const body = await readJsonBody(request);
       return jsonResponse(await service.importPresets(body.presets));
+    });
+
+    reg('/presets/reorder', ['POST'], async (request) => {
+      const body = await readJsonBody(request);
+      return jsonResponse(await service.reorderPresets(body.ids));
     });
 
     reg('/endpoints/upsert', ['POST'], async (request) => {

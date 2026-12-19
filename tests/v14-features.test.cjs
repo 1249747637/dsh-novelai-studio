@@ -833,11 +833,13 @@ test('Privacy Blur covers each image surface and reveals only its hovered previe
     ['.nais-medium-stage img', '.nais-medium-stage:hover img', 22],
     ['.nais-gallery-preview img', '.nais-gallery-preview:hover img', 20, '.nais-gallery-img-wrap img'],
     ['.nais-preset-cover-btn img', '.nais-preset-cover-btn:hover img', 20],
+    ['.nais-style-option-thumb img', '.nais-style-option:hover .nais-style-option-thumb img', 18],
     ['.nais-lightbox-stage .nais-lightbox-img', '.nais-lightbox-stage:hover .nais-lightbox-img', 28, '.nais-lightbox-img'],
     ['.nais-thumb img', '.nais-thumb:hover img', 10],
     ['.nais-tail-thumb img', '.nais-tail-thumb:hover img', 10],
     ['.nais-ref-thumb', '.nais-ref-thumb:hover', 10],
     ['.nais-ref-picker img', '.nais-ref-picker .nais-img-btn:hover img', 10],
+    ['.nais-style-trigger-thumb img', '.nais-style-trigger:hover .nais-style-trigger-thumb img', 10],
   ];
   for (const [image, hover, radius, motionSelector = image] of surfaces) {
     for (const scope of ['html[data-nais-privacy="true"]', '[data-privacy="true"]']) {
@@ -891,4 +893,158 @@ test('Studio prompt editors use 14.5px semibold (600) typography identically acr
   assert.ok(/\.nais-hl-wrap \.nais-hl-backdrop,\s*\.nais-hl-wrap \.nais-hl-textarea\s*\{[\s\S]*?font-size:\s*14\.5px;[\s\S]*?font-weight:\s*600;/m.test(clientSrc));
   assert.ok(/\.nais-hl-prefix\s*\{[^}]*font-weight:\s*inherit;/m.test(clientSrc));
   assert.ok(clientSrc.includes("accept: 'image/png,image/webp,.png,.webp'"));
+});
+
+test('StylePresetPicker renders thumbnail trigger, popover grid, cover fallback, and hover zoom lightbox', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const helperStart = clientSrc.indexOf('function buildPresetFallbackCovers(');
+  const helperEnd = clientSrc.indexOf('function StylePresetPicker(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart, 'cover helpers must exist before StylePresetPicker');
+  const helpers = new Function(
+    `${clientSrc.slice(helperStart, helperEnd)}\nreturn { buildPresetFallbackCovers, resolvePresetCoverUrl, buildPresetCoverLightbox };`
+  )();
+
+  const presets = [
+    { id: 'none', name: 'None' },
+    { id: 'anime', name: 'Anime', coverUrl: '/covers/anime.png' },
+    { id: 'oil', name: 'Oil' },
+    { id: 'cleared', name: 'Cleared', coverCleared: true },
+  ];
+  const history = [
+    { id: 'img-new', presetId: 'oil', url: '/img/oil-new.png' },
+    { id: 'img-old', presetId: 'oil', url: '/img/oil-old.png' },
+    { id: 'img-cleared', presetId: 'cleared', url: '/img/cleared.png' },
+  ];
+  const fallbacks = helpers.buildPresetFallbackCovers(history);
+  assert.equal(helpers.resolvePresetCoverUrl(presets[0], fallbacks), '');
+  assert.equal(helpers.resolvePresetCoverUrl(presets[1], fallbacks), '/covers/anime.png');
+  assert.equal(helpers.resolvePresetCoverUrl(presets[2], fallbacks), '/img/oil-old.png', 'falls back to earliest history image');
+  assert.equal(helpers.resolvePresetCoverUrl(presets[3], fallbacks), '', 'respects coverCleared flag');
+
+  const lb = helpers.buildPresetCoverLightbox(presets, fallbacks, 'oil');
+  assert.equal(lb.items.length, 2);
+  assert.equal(lb.index, 1);
+  assert.equal(lb.items[1].url, '/img/oil-old.png');
+
+  assert.ok(/\.nais-style-popover\s*\{[\s\S]*?position:\s*absolute;/m.test(clientSrc));
+  assert.ok(/\.nais-style-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(/m.test(clientSrc));
+  assert.ok(/\.nais-style-option-zoom\s*\{[\s\S]*?opacity:\s*0;/m.test(clientSrc));
+  assert.ok(/\.nais-style-option:hover \.nais-style-option-zoom,[\s\S]*?opacity:\s*1;/m.test(clientSrc));
+
+  const wbStart = clientSrc.indexOf('function PromptWorkbench(');
+  const wbEnd = clientSrc.indexOf('function buildFallbackDraftFromArgs(', wbStart);
+  const wbSrc = clientSrc.slice(wbStart, wbEnd);
+  assert.ok(wbSrc.includes('h(StylePresetPicker,'), 'PromptWorkbench must render StylePresetPicker');
+});
+
+test('PresetsPanel drag-and-drop reorder helper and backend /presets/reorder endpoint preserve all presets', async () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const helperStart = clientSrc.indexOf('function reorderPresetList(');
+  const helperEnd = clientSrc.indexOf('function StylePresetPicker(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart, 'reorderPresetList must exist before StylePresetPicker');
+  const { reorderPresetList } = new Function(`${clientSrc.slice(helperStart, helperEnd)}\nreturn { reorderPresetList };`)();
+
+  const list = [{ id: 'none' }, { id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.deepEqual(reorderPresetList(list, 'c', 'a').map((p) => p.id), ['none', 'c', 'a', 'b']);
+  assert.deepEqual(reorderPresetList(list, 'a', 'c').map((p) => p.id), ['none', 'b', 'c', 'a']);
+  assert.equal(reorderPresetList(list, 'a', 'a'), list);
+  assert.equal(reorderPresetList(list, 'missing', 'a'), list);
+
+  const panelStart = clientSrc.indexOf('function PresetsPanel(');
+  const panelEnd = clientSrc.indexOf('function GalleryPanel(', panelStart);
+  const panelSrc = clientSrc.slice(panelStart, panelEnd);
+  assert.ok(panelSrc.includes("apiPost('/presets/reorder'"), 'PresetsPanel must persist order via /presets/reorder');
+  assert.ok(panelSrc.includes('draggable: canDrag'), 'preset cards must be draggable when not editing');
+  assert.ok(panelSrc.includes('onDragStart:') && panelSrc.includes('onDrop:'), 'preset cards must wire drag events');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nais-reorder-'));
+  const prevDshHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = tmpDir;
+  try {
+    const routes = new Map();
+    const { apply } = await import(`../index.js?reorder=${Date.now()}`);
+    apply({
+      effect: () => {},
+      get: (name) => (name === 'credentials' ? { resolve: async () => '' } : null),
+      inject: (deps, fn) => {
+        if (Array.isArray(deps) && deps.includes('connection')) {
+          fn({
+            effect: (cb) => cb(),
+            connection: {
+              fetch: {
+                register: (def) => routes.set(def.path, def.fetch),
+              },
+            },
+          });
+        }
+      },
+    });
+    const reorderHandler = routes.get('/api/novelai-studio/presets/reorder');
+    assert.equal(typeof reorderHandler, 'function', '/presets/reorder route must be registered');
+
+    const stateHandler = routes.get('/api/novelai-studio/state');
+    const initial = await (await stateHandler(new Request('http://localhost/api/novelai-studio/state'))).json();
+    const ids = initial.presets.map((p) => p.id);
+    assert.ok(ids.length >= 3);
+
+    // Move last preset to front, include a duplicate and an unknown id to verify safety
+    const targetOrder = [ids.at(-1), ids[0], ids.at(-1), 'nonexistent-id'];
+    const reorderRes = await (await reorderHandler(new Request('http://localhost/api/novelai-studio/presets/reorder', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: targetOrder }),
+    }))).json();
+    assert.equal(reorderRes.ok, true);
+    const expectedIds = [ids.at(-1), ...ids.slice(0, -1)];
+    assert.deepEqual(reorderRes.presets.map((p) => p.id), expectedIds);
+
+    // Verify order persists across reload
+    const after = await (await stateHandler(new Request('http://localhost/api/novelai-studio/state'))).json();
+    assert.deepEqual(after.presets.map((p) => p.id), expectedIds);
+  } finally {
+    if (prevDshHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevDshHome;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('PromptWorkbench allows queuing additional generations while waiting and freezes per-batch snapshots', () => {
+  const clientSrc = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8');
+  const helperStart = clientSrc.indexOf('function cloneGenerationSnapshot(');
+  const helperEnd = clientSrc.indexOf('function PromptWorkbench(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart, 'cloneGenerationSnapshot must exist before PromptWorkbench');
+  const { cloneGenerationSnapshot } = new Function(`${clientSrc.slice(helperStart, helperEnd)}\nreturn { cloneGenerationSnapshot };`)();
+
+  const chars = [{ id: 'c1', prompt: 'girl', center: { x: 0.25, y: 0.5 } }];
+  const params = { width: 832, height: 1216, steps: 28, scale: 5 };
+  const img2img = { refId: 'ref-1.png', strength: 0.65 };
+  const preciseRefs = [{ id: 'r1', refId: 'ref-2.png', strength: 1 }];
+  const payload = { presetId: 'style-a', applyStylePreset: true, prompt: 'sunrise', characters: chars, params };
+
+  const snap = cloneGenerationSnapshot(payload, img2img, preciseRefs, { seed: 42 });
+  // Mutate live form values immediately after queuing (e.g. switching style preset and editing prompt/coords)
+  payload.presetId = 'style-b';
+  payload.prompt = 'moonlight';
+  chars[0].prompt = 'boy';
+  chars[0].center.x = 0.75;
+  params.steps = 14;
+  img2img.strength = 0.9;
+  preciseRefs[0].strength = 0.2;
+
+  assert.equal(snap.draftPayload.presetId, 'style-a');
+  assert.equal(snap.draftPayload.prompt, 'sunrise');
+  assert.equal(snap.draftPayload.characters[0].prompt, 'girl');
+  assert.equal(snap.draftPayload.characters[0].center.x, 0.25);
+  assert.equal(snap.params.steps, 28);
+  assert.equal(snap.params.seed, 42);
+  assert.equal(snap.img2img.strength, 0.65);
+  assert.equal(snap.preciseRefs[0].strength, 1);
+
+  const wbStart = clientSrc.indexOf('function PromptWorkbench(');
+  const wbEnd = clientSrc.indexOf('function buildFallbackDraftFromArgs(', wbStart);
+  const wbSrc = clientSrc.slice(wbStart, wbEnd);
+  assert.ok(!wbSrc.includes('disabled: generating || saving'), 'Generate button must remain clickable while generating');
+  assert.ok(wbSrc.includes('activeBatchesRef'), 'PromptWorkbench must track concurrent batches');
+  assert.ok(wbSrc.includes('pendingDraftSaveRef'), 'PromptWorkbench must deduplicate initial draft creation across concurrent clicks');
+  assert.ok(wbSrc.includes('cloneGenerationSnapshot('), 'handleGenerate must snapshot live inputs per batch');
 });

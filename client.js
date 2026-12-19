@@ -134,6 +134,7 @@ window.__ModuleLoader__.load({
         'card.varietyPlus': 'Variety+',
         'card.useCoords': '启用角色坐标',
         'card.generate': '生成图片',
+        'card.generateQueueHint': '生成图片（等待期间可切换画风或改词再次点击排队生成）',
         'card.generateBatch': '生成多张',
         'card.batchCount': '生成张数',
         'card.concurrency': '并发',
@@ -167,6 +168,7 @@ window.__ModuleLoader__.load({
         'card.styleNeg': '反向追加',
         'card.stylePosShort': '正',
         'card.styleNegShort': '反',
+        'card.selectStyle': '选择画风预设',
         'card.noExtraStyle': '当前为纯手写模式，不追加固定画风词。',
         'card.newBlank': '清空',
         'card.recentDrafts': '最近草稿…',
@@ -202,6 +204,8 @@ window.__ModuleLoader__.load({
         'presets.clearCover': '清除',
         'presets.pickGallery': '从画廊选择',
         'presets.noCover': '上传封面',
+        'presets.dragHint': '拖拽卡片可调整画风顺序',
+        'presets.reordered': '画风顺序已保存',
         'gallery.title': '本地画廊',
         'gallery.refresh': '刷新',
         'gallery.refreshing': '刷新中…',
@@ -402,6 +406,7 @@ window.__ModuleLoader__.load({
         'card.varietyPlus': 'Variety+',
         'card.useCoords': 'Character coords',
         'card.generate': 'Generate',
+        'card.generateQueueHint': 'Generate (you can switch styles or edit prompts and click again while waiting)',
         'card.generateBatch': 'Generate batch',
         'card.batchCount': 'Image count',
         'card.concurrency': 'Concurrency',
@@ -435,6 +440,7 @@ window.__ModuleLoader__.load({
         'card.styleNeg': 'Neg',
         'card.stylePosShort': 'Pos',
         'card.styleNegShort': 'Neg',
+        'card.selectStyle': 'Choose style preset',
         'card.noExtraStyle': 'Raw prompt mode — no fixed style tags appended.',
         'card.newBlank': 'Clear',
         'card.recentDrafts': 'Recent drafts…',
@@ -470,6 +476,8 @@ window.__ModuleLoader__.load({
         'presets.clearCover': 'Clear',
         'presets.pickGallery': 'Pick from gallery',
         'presets.noCover': 'Add cover',
+        'presets.dragHint': 'Drag card to reorder styles',
+        'presets.reordered': 'Style order saved',
         'gallery.title': 'Local Gallery',
         'gallery.refresh': 'Refresh',
         'gallery.refreshing': 'Refreshing…',
@@ -1006,6 +1014,31 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   border-color: var(--dsw-alias-border-l4);
   transform: translateY(-1px);
 }
+.nais-preset-v2-card[draggable="true"] {
+  cursor: grab;
+}
+.nais-preset-v2-card[data-dragging="true"] {
+  opacity: 0.45;
+  transform: scale(0.98);
+  cursor: grabbing;
+}
+.nais-preset-v2-card[data-drag-over="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent);
+}
+.nais-preset-drag-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--dsw-alias-label-tertiary);
+  opacity: 0.55;
+  transition: opacity 0.14s, color 0.14s;
+  user-select: none;
+}
+.nais-preset-v2-card:hover .nais-preset-drag-grip {
+  opacity: 1;
+  color: var(--dsw-alias-label-secondary);
+}
 .nais-preset-hero {
   position: relative;
   width: 100%;
@@ -1322,6 +1355,233 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
   border-radius: 50%;
   background: currentColor;
   flex: none;
+}
+
+/* --- Style Preset Visual Popover Picker --- */
+.nais-style-picker {
+  position: relative;
+}
+.nais-style-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, opacity 0.14s;
+}
+.nais-style-trigger:hover,
+.nais-style-trigger[data-open="true"] {
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+  border-color: var(--dsw-alias-border-l4);
+}
+.nais-style-trigger[data-open="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+.nais-style-trigger[data-paused="true"] {
+  opacity: 0.72;
+}
+.nais-style-trigger:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+.nais-style-trigger-thumb {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+.nais-style-trigger-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.nais-style-trigger-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nais-style-trigger-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nais-style-trigger-desc {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nais-style-trigger-caret {
+  flex: none;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  padding: 0 2px;
+}
+.nais-style-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 85;
+  max-height: min(400px, 58vh);
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.nais-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.nais-style-option {
+  position: relative;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 9px;
+  background: var(--dsw-alias-card-fill);
+  overflow: hidden;
+  transition: border-color 0.14s, transform 0.12s, box-shadow 0.14s;
+}
+.nais-style-option:hover {
+  border-color: var(--dsw-alias-border-l4);
+  transform: translateY(-1px);
+}
+.nais-style-option[data-active="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent);
+}
+.nais-style-option-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  color: inherit;
+}
+.nais-style-option-btn:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+.nais-style-option-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+.nais-style-option-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.nais-style-option-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  background: linear-gradient(145deg, var(--dsw-alias-bg-base), var(--dsw-alias-card-fill));
+}
+.nais-style-option-check {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.nais-style-option-name {
+  padding: 6px 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.nais-style-option[data-active="true"] .nais-style-option-name {
+  color: var(--dsw-alias-state-business-primary);
+}
+.nais-style-option-zoom {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l3) 80%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 86%, transparent);
+  color: var(--dsw-alias-label-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  backdrop-filter: blur(4px);
+  transition: opacity 0.14s, background 0.14s, border-color 0.14s;
+}
+.nais-style-option:hover .nais-style-option-zoom,
+.nais-style-option-zoom:focus-visible {
+  opacity: 1;
+}
+.nais-style-option-zoom:hover {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.nais-style-option-zoom:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+@media (hover: none) {
+  .nais-style-option .nais-style-option-zoom { opacity: 1; }
 }
 .nais-aspect-icon {
   display: inline-block;
@@ -2145,10 +2405,10 @@ html[data-platform="darwin"] .nais-sidebar-root[data-main="true"] {
 }
 
 /* --- Privacy Blur --- */
-.nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img {
+.nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img, .nais-style-option-thumb img {
   transition: filter 0.18s ease;
 }
-.nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img {
+.nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img, .nais-style-trigger-thumb img {
   transition: filter 0.16s ease;
 }
 html[data-nais-privacy="true"] .nais-preview-stage .nais-preview-img,
@@ -2159,16 +2419,20 @@ html[data-nais-privacy="true"] .nais-gallery-preview img,
 [data-privacy="true"] .nais-gallery-preview img { filter: blur(20px); }
 html[data-nais-privacy="true"] .nais-preset-cover-btn img,
 [data-privacy="true"] .nais-preset-cover-btn img { filter: blur(20px); }
+html[data-nais-privacy="true"] .nais-style-option-thumb img,
+[data-privacy="true"] .nais-style-option-thumb img { filter: blur(18px); }
 html[data-nais-privacy="true"] .nais-lightbox-stage .nais-lightbox-img,
 [data-privacy="true"] .nais-lightbox-stage .nais-lightbox-img { filter: blur(28px); }
 html[data-nais-privacy="true"] .nais-thumb img,
 html[data-nais-privacy="true"] .nais-tail-thumb img,
 html[data-nais-privacy="true"] .nais-ref-thumb,
 html[data-nais-privacy="true"] .nais-ref-picker img,
+html[data-nais-privacy="true"] .nais-style-trigger-thumb img,
 [data-privacy="true"] .nais-thumb img,
 [data-privacy="true"] .nais-tail-thumb img,
 [data-privacy="true"] .nais-ref-thumb,
-[data-privacy="true"] .nais-ref-picker img { filter: blur(10px); }
+[data-privacy="true"] .nais-ref-picker img,
+[data-privacy="true"] .nais-style-trigger-thumb img { filter: blur(10px); }
 
 /* Touch-only devices can emulate sticky :hover on tap; keep the blur in that case. */
 @media (hover: hover) {
@@ -2176,20 +2440,24 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
   html[data-nais-privacy="true"] .nais-medium-stage:hover img,
   html[data-nais-privacy="true"] .nais-gallery-preview:hover img,
   html[data-nais-privacy="true"] .nais-preset-cover-btn:hover img,
+  html[data-nais-privacy="true"] .nais-style-option:hover .nais-style-option-thumb img,
   html[data-nais-privacy="true"] .nais-lightbox-stage:hover .nais-lightbox-img,
   html[data-nais-privacy="true"] .nais-thumb:hover img,
   html[data-nais-privacy="true"] .nais-tail-thumb:hover img,
   html[data-nais-privacy="true"] .nais-ref-thumb:hover,
   html[data-nais-privacy="true"] .nais-ref-picker .nais-img-btn:hover img,
+  html[data-nais-privacy="true"] .nais-style-trigger:hover .nais-style-trigger-thumb img,
   [data-privacy="true"] .nais-preview-stage:hover .nais-preview-img,
   [data-privacy="true"] .nais-medium-stage:hover img,
   [data-privacy="true"] .nais-gallery-preview:hover img,
   [data-privacy="true"] .nais-preset-cover-btn:hover img,
+  [data-privacy="true"] .nais-style-option:hover .nais-style-option-thumb img,
   [data-privacy="true"] .nais-lightbox-stage:hover .nais-lightbox-img,
   [data-privacy="true"] .nais-thumb:hover img,
   [data-privacy="true"] .nais-tail-thumb:hover img,
   [data-privacy="true"] .nais-ref-thumb:hover,
-  [data-privacy="true"] .nais-ref-picker .nais-img-btn:hover img { filter: none; }
+  [data-privacy="true"] .nais-ref-picker .nais-img-btn:hover img,
+  [data-privacy="true"] .nais-style-trigger:hover .nais-style-trigger-thumb img { filter: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2198,7 +2466,8 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
   .nais-preview-img, .nais-medium-stage img, .nais-preset-cover-btn img, .nais-lightbox-img,
   .nais-preset-v2-card, .nais-preset-hero .nais-preset-hero-change,
   .nais-preset-card-row .nais-preset-cover-btn, .nais-preset-cover-empty,
-  .nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img {
+  .nais-thumb img, .nais-tail-thumb img, .nais-ref-thumb, .nais-ref-picker img,
+  .nais-style-trigger, .nais-style-trigger-thumb img, .nais-style-option, .nais-style-option-thumb img, .nais-style-option-zoom {
     transition: none;
   }
 }
@@ -2320,6 +2589,13 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       return h(Icon, { size }, [
         h('path', { key: 'a', d: 'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z' }),
         h('path', { key: 'b', d: 'M17 21v-8H7v8M7 3v5h8' }),
+      ]);
+    }
+
+    function ZoomIcon({ size = 13 }) {
+      return h(Icon, { size }, [
+        h('circle', { key: 'a', cx: 11, cy: 11, r: 7 }),
+        h('path', { key: 'b', d: 'M21 21l-4.35-4.35M11 8v6M8 11h6' }),
       ]);
     }
 
@@ -4142,6 +4418,181 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       );
     }
 
+    function buildPresetFallbackCovers(history) {
+      const map = {};
+      const list = history || [];
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const item = list[i];
+        if (item?.presetId && item.presetId !== 'none' && !map[item.presetId]) {
+          map[item.presetId] = item;
+        }
+      }
+      return map;
+    }
+
+    function resolvePresetCoverUrl(preset, fallbackCovers) {
+      if (!preset || preset.id === 'none') return '';
+      if (preset.coverUrl) return preset.coverUrl;
+      if (preset.coverCleared) return '';
+      return fallbackCovers?.[preset.id]?.url || '';
+    }
+
+    function buildPresetCoverLightbox(presets, fallbackCovers, targetPresetId) {
+      const coverList = (presets || [])
+        .filter((preset) => preset.id !== 'none')
+        .map((preset) => {
+          const fallback = preset.coverCleared ? null : fallbackCovers?.[preset.id];
+          if (preset.coverUrl) return { _presetId: preset.id, url: preset.coverUrl, title: preset.name, fileName: `${preset.name}.png`, isCover: true };
+          if (fallback?.url) return { ...fallback, _presetId: preset.id, title: preset.name, isCover: true };
+          return null;
+        })
+        .filter(Boolean);
+      const index = coverList.findIndex((cover) => cover._presetId === targetPresetId);
+      return { items: coverList, index: index >= 0 ? index : 0 };
+    }
+
+    function reorderPresetList(presets, fromId, toId) {
+      if (!Array.isArray(presets) || !fromId || !toId || fromId === toId) return presets;
+      const fromIdx = presets.findIndex((p) => p.id === fromId);
+      const toIdx = presets.findIndex((p) => p.id === toId);
+      if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return presets;
+      const next = presets.slice();
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    }
+
+    function StylePresetPicker({ presets = [], history = [], presetId, applyStylePreset = true, onSelect, onOpenLightbox = null, t }) {
+      const [open, setOpen] = useState(false);
+      const triggerRef = useRef(null);
+      const popoverRef = useRef(null);
+
+      const fallbackCovers = useMemo(() => buildPresetFallbackCovers(history), [history]);
+      const currentPreset = useMemo(
+        () => presets.find((p) => p.id === presetId) || presets[0] || null,
+        [presets, presetId]
+      );
+      const currentCoverUrl = resolvePresetCoverUrl(currentPreset, fallbackCovers);
+
+      useEffect(() => {
+        if (!open) return;
+        const handleDown = (e) => {
+          if (popoverRef.current?.contains(e.target) || triggerRef.current?.contains(e.target)) return;
+          if (e.target?.closest?.('.nais-lightbox-backdrop')) return;
+          setOpen(false);
+        };
+        const handleKey = (e) => {
+          if (e.key !== 'Escape') return;
+          if (typeof document !== 'undefined' && document.querySelector('.nais-lightbox-backdrop')) return;
+          setOpen(false);
+        };
+        document.addEventListener('mousedown', handleDown);
+        document.addEventListener('keydown', handleKey);
+        return () => {
+          document.removeEventListener('mousedown', handleDown);
+          document.removeEventListener('keydown', handleKey);
+        };
+      }, [open]);
+
+      return h('div', { className: 'nais-style-picker' },
+        h('button', {
+          type: 'button',
+          ref: triggerRef,
+          className: 'nais-style-trigger',
+          'data-open': open ? 'true' : 'false',
+          'data-paused': (!applyStylePreset && currentPreset && currentPreset.id !== 'none') ? 'true' : 'false',
+          'aria-expanded': open,
+          'aria-haspopup': 'listbox',
+          'aria-label': t('card.selectStyle'),
+          title: currentPreset?.description || currentPreset?.name || t('card.selectStyle'),
+          onClick: () => setOpen((v) => !v),
+        },
+          h('span', { className: 'nais-style-trigger-thumb' },
+            currentCoverUrl
+              ? h('img', { src: currentCoverUrl, alt: currentPreset?.name || '' })
+              : h(PaletteIcon, { size: 15 })
+          ),
+          h('span', { className: 'nais-style-trigger-meta' },
+            h('span', { className: 'nais-style-trigger-name' }, currentPreset?.name || t('common.noStylePreset')),
+            currentPreset?.description
+              ? h('span', { className: 'nais-style-trigger-desc' }, currentPreset.description)
+              : null
+          ),
+          h('span', { className: 'nais-style-trigger-caret', 'aria-hidden': true }, open ? '▴' : '▾')
+        ),
+        open
+          ? h('div', {
+              className: 'nais-style-popover',
+              ref: popoverRef,
+              role: 'listbox',
+              'aria-label': t('card.styleLabel'),
+            },
+              h('div', { className: 'nais-style-grid' },
+                presets.map((p) => {
+                  const active = presetId === p.id;
+                  const coverUrl = resolvePresetCoverUrl(p, fallbackCovers);
+                  return h('div', {
+                    key: p.id,
+                    className: 'nais-style-option',
+                    'data-active': active ? 'true' : 'false',
+                  },
+                    h('button', {
+                      type: 'button',
+                      role: 'option',
+                      'aria-selected': active,
+                      className: 'nais-style-option-btn',
+                      title: p.description ? `${p.name} — ${p.description}` : p.name,
+                      onClick: () => {
+                        onSelect(p);
+                        setOpen(false);
+                      },
+                    },
+                      h('div', { className: 'nais-style-option-thumb' },
+                        coverUrl
+                          ? h('img', { src: coverUrl, alt: p.name, loading: 'lazy' })
+                          : h('div', { className: 'nais-style-option-placeholder' }, h(PaletteIcon, { size: 18 })),
+                        active ? h('span', { className: 'nais-style-option-check', 'aria-hidden': true }, '✓') : null
+                      ),
+                      h('div', { className: 'nais-style-option-name' }, p.name)
+                    ),
+                    coverUrl && onOpenLightbox
+                      ? h('button', {
+                          type: 'button',
+                          className: 'nais-style-option-zoom',
+                          title: t('card.zoomImage'),
+                          'aria-label': `${p.name} - ${t('card.zoomImage')}`,
+                          onClick: (e) => {
+                            e.stopPropagation();
+                            onOpenLightbox(buildPresetCoverLightbox(presets, fallbackCovers, p.id));
+                          },
+                        }, h(ZoomIcon, { size: 12 }))
+                      : null
+                  );
+                })
+              )
+            )
+          : null
+      );
+    }
+
+    function cloneGenerationSnapshot(draftPayload, img2img, preciseRefs, overrideParams = null) {
+      const effectiveParams = overrideParams
+        ? { ...(draftPayload.params || {}), ...overrideParams }
+        : { ...(draftPayload.params || {}) };
+      return {
+        draftPayload: {
+          ...draftPayload,
+          characters: Array.isArray(draftPayload.characters)
+            ? draftPayload.characters.map((c) => ({ ...c, center: c?.center ? { ...c.center } : undefined }))
+            : [],
+          params: effectiveParams,
+        },
+        img2img: img2img ? { ...img2img } : null,
+        preciseRefs: Array.isArray(preciseRefs) ? preciseRefs.map((r) => (r ? { ...r } : r)) : [],
+        params: effectiveParams,
+      };
+    }
+
     // --- Reusable Prompt + Style + Endpoint + Parameter Editor + Live Canvas ---
     function PromptWorkbench({
       bus,
@@ -4191,7 +4642,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       const [deletePendingId, setDeletePendingId] = useState('');
       const [deletingImage, setDeletingImage] = useState(false);
       const [generating, setGenerating] = useState(false);
-      const [elapsedSec, setElapsedSec] = useState(0);
+      const [nowTick, setNowTick] = useState(() => Date.now());
       const [saving, setSaving] = useState(false);
       const [savedTip, setSavedTip] = useState(false);
       const [coverTip, setCoverTip] = useState(false);
@@ -4199,8 +4650,10 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       const [errorMsg, setErrorMsg] = useState('');
       const [localLightbox, setLocalLightbox] = useState(null);
 
-      const abortRef = useRef(null);
-      const batchRunningRef = useRef(false);
+      const activeBatchesRef = useRef(new Map());
+      const serverDraftIdRef = useRef(initialDraft.id || '');
+      const pendingDraftSaveRef = useRef(null);
+      const taskSeqRef = useRef(0);
       const draftEpochRef = useRef(0);
       const savedTimerRef = useRef(null);
       const coverTimerRef = useRef(null);
@@ -4209,8 +4662,15 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       const serverConfigAppliedRef = useRef(snap.loaded);
       const dirtyRef = useRef(false);
 
+      const abortAllBatches = () => {
+        for (const controller of activeBatchesRef.current.values()) {
+          try { controller.abort(); } catch {}
+        }
+        activeBatchesRef.current.clear();
+      };
+
       useEffect(() => () => {
-        try { abortRef.current?.abort(); } catch {}
+        abortAllBatches();
         if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
         if (coverTimerRef.current) clearTimeout(coverTimerRef.current);
       }, []);
@@ -4223,12 +4683,16 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         const serverHydrated = !dirtyRef.current && nextRev !== hydratedRevRef.current;
 
         // Reopening an active card must not rehydrate/abort its running queue.
-        if (batchRunningRef.current && !idChanged) return;
+        if (activeBatchesRef.current.size > 0 && !idChanged) return;
 
         if (idChanged || explicitSidebarSync || serverHydrated) {
           if (idChanged) {
             draftEpochRef.current += 1;
-            abortRef.current?.abort();
+            abortAllBatches();
+            pendingDraftSaveRef.current = null;
+            serverDraftIdRef.current = nextId;
+            taskSeqRef.current = 0;
+            setGenerating(false);
             setGenerationTasks([]);
           }
           hydratedIdRef.current = nextId;
@@ -4323,13 +4787,10 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       }, [mode, isActive, draftId, title, prompt, negativePrompt, characters, presetId, applyStylePreset, endpointId, params, img2img, preciseRefs]);
 
       useEffect(() => {
-        if (!generating) {
-          setElapsedSec(0);
-          return;
-        }
-        const started = Date.now();
+        if (!generating) return;
+        setNowTick(Date.now());
         const timer = setInterval(() => {
-          setElapsedSec(Math.floor((Date.now() - started) / 1000));
+          setNowTick(Date.now());
         }, 500);
         return () => clearInterval(timer);
       }, [generating]);
@@ -4386,10 +4847,14 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
         }
       };
 
+      const durableDraftId = (id) => (
+        id && !id.startsWith('local-') && !id.startsWith('blank-') && !id.startsWith('remix-')
+          ? id
+          : undefined
+      );
+
       const buildDraftPayload = () => ({
-        id: draftId && !draftId.startsWith('local-') && !draftId.startsWith('blank-') && !draftId.startsWith('remix-')
-          ? draftId
-          : undefined,
+        id: durableDraftId(serverDraftIdRef.current) || durableDraftId(draftId),
         title,
         prompt,
         negativePrompt,
@@ -4404,7 +4869,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       });
 
       const handleSaveDraft = async () => {
-        if (batchRunningRef.current || saving) return null;
+        if (activeBatchesRef.current.size > 0 || saving) return null;
         const saveEpoch = draftEpochRef.current;
         setSaving(true);
         setErrorMsg('');
@@ -4413,6 +4878,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
           const res = await apiPost('/draft/save', buildDraftPayload());
           if (saveEpoch !== draftEpochRef.current) return null;
           dirtyRef.current = false;
+          serverDraftIdRef.current = res.draft.id;
           setDraftId(res.draft.id);
           hydratedIdRef.current = res.draft.id;
           hydratedRevRef.current = `${res.draft.id}:${initialDraft._syncRev || res.draft.updatedAt || 0}`;
@@ -4431,49 +4897,89 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       };
 
       const handleGenerate = async (overrideParams = null, count = batchCount) => {
-        if (batchRunningRef.current || saving) return;
-        batchRunningRef.current = true;
-        setGenerating(true);
+        if (saving) return;
         setErrorMsg('');
         setNoticeMsg('');
         const controller = new AbortController();
-        abortRef.current = controller;
         const epoch = draftEpochRef.current;
         const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        activeBatchesRef.current.set(batchId, controller);
+        setGenerating(true);
+
+        // Freeze every input at click time so switching styles/prompts immediately never mutates queued tasks.
+        const snapshot = cloneGenerationSnapshot(buildDraftPayload(), img2img, preciseRefs, overrideParams);
+        const snapDraft = snapshot.draftPayload;
+        const snapPresetName = currentPreset && snapDraft.applyStylePreset && currentPreset.id !== 'none'
+          ? currentPreset.name
+          : '';
+        const snapEndpointName = currentEndpoint?.name || '';
         const amount = Math.min(10, Math.max(1, Math.floor(Number(count) || 1)));
-        const taskList = Array.from({ length: amount }, (_, i) => ({
-          id: `${batchId}-${i}`, number: i + 1, status: 'queued',
-          width: params.width, height: params.height, endpointName: currentEndpoint?.name || '',
-        }));
+        const taskList = Array.from({ length: amount }, (_, i) => {
+          taskSeqRef.current += 1;
+          return {
+            id: `${batchId}-${i}`,
+            batchId,
+            number: taskSeqRef.current,
+            status: 'queued',
+            startedAt: 0,
+            width: snapshot.params.width,
+            height: snapshot.params.height,
+            endpointName: snapEndpointName,
+            presetName: snapPresetName,
+          };
+        });
         setGenerationTasks((prev) => [...taskList, ...prev.filter((x) => x.status === 'queued' || x.status === 'running')]);
         // Select the first new task once; subsequent preview clicks remain user-controlled.
         setSelectedPreviewId(taskList[0].id);
         try {
-          const effectiveParams = overrideParams ? { ...params, ...overrideParams } : { ...params };
-          let serverDraftId = buildDraftPayload().id;
-          // Create one durable draft before the batch, so each single-image request shares its history.
+          let serverDraftId = snapDraft.id || durableDraftId(serverDraftIdRef.current);
+          // Create one durable draft shared across concurrent batches so all results attach to the same history.
           if (!serverDraftId) {
-            const saved = await apiPost('/draft/save', buildDraftPayload(), controller.signal);
-            serverDraftId = saved.draft.id;
-            if (epoch === draftEpochRef.current) {
-              setDraftId(serverDraftId);
-              hydratedIdRef.current = serverDraftId;
-              hydratedRevRef.current = `${serverDraftId}:${initialDraft._syncRev || saved.draft.updatedAt || 0}`;
-              onDraftSaved?.(saved.draft);
-              bus.setDraftLocal(serverDraftId, saved.draft, saved.images || []);
+            let pending = pendingDraftSaveRef.current;
+            if (!pending || pending.epoch !== epoch) {
+              const promise = apiPost('/draft/save', snapDraft).then((saved) => {
+                if (epoch === draftEpochRef.current) {
+                  serverDraftIdRef.current = saved.draft.id;
+                  setDraftId(saved.draft.id);
+                  hydratedIdRef.current = saved.draft.id;
+                  hydratedRevRef.current = `${saved.draft.id}:${initialDraft._syncRev || saved.draft.updatedAt || 0}`;
+                  onDraftSaved?.(saved.draft);
+                  bus.setDraftLocal(saved.draft.id, saved.draft, saved.images || []);
+                }
+                return saved.draft.id;
+              });
+              pending = { epoch, promise };
+              pendingDraftSaveRef.current = pending;
+              promise.finally(() => {
+                if (pendingDraftSaveRef.current === pending) pendingDraftSaveRef.current = null;
+              }).catch(() => {});
             }
+            serverDraftId = await pending.promise;
+            if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
           }
-          const generationRefs = await prepareGenerationReferences({ img2img, preciseRefs, params: effectiveParams }, controller.signal);
+          const generationRefs = await prepareGenerationReferences(
+            { img2img: snapshot.img2img, preciseRefs: snapshot.preciseRefs, params: snapshot.params },
+            controller.signal
+          );
           if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
           await runGenerationQueue(taskList, snap.maxConcurrency ?? 5, controller.signal, async (task) => {
             try {
-              setGenerationTasks((prev) => prev.map((x) => x.id === task.id ? { ...x, status: 'running' } : x));
+              const startedAt = Date.now();
+              setGenerationTasks((prev) => prev.map((x) => x.id === task.id ? { ...x, status: 'running', startedAt } : x));
               const res = await apiPost('/generate', {
-                draftId: serverDraftId, title, prompt, negativePrompt, characters,
-                presetId, applyStylePreset, endpointId, ...generationRefs,
-                cwd: initialDraft.cwd || '', sessionId: currentSessionId(initialDraft),
+                draftId: serverDraftId,
+                title: snapDraft.title,
+                prompt: snapDraft.prompt,
+                negativePrompt: snapDraft.negativePrompt,
+                characters: snapDraft.characters,
+                presetId: snapDraft.presetId,
+                applyStylePreset: snapDraft.applyStylePreset,
+                endpointId: snapDraft.endpointId,
+                ...generationRefs,
+                cwd: snapDraft.cwd,
+                sessionId: snapDraft.sessionId,
               }, controller.signal);
-              const created = bus.recordGeneration(res, serverDraftId, { ...buildDraftPayload(), id: serverDraftId });
+              const created = bus.recordGeneration(res, serverDraftId, { ...snapDraft, id: serverDraftId });
               const createdIds = new Set(created.map((x) => x.id));
               if (epoch === draftEpochRef.current) {
                 setImages((prev) => [...created, ...prev.filter((x) => !createdIds.has(x.id))]);
@@ -4481,7 +4987,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                 // Only replace this task's selected placeholder; never jump away from a viewed old image.
                 setSelectedPreviewId((id) => id === task.id ? (created[0]?.id || null) : id);
               }
-              } catch (err) {
+            } catch (err) {
               if (epoch === draftEpochRef.current) {
                 const cancelled = controller.signal.aborted || err?.name === 'AbortError';
                 setGenerationTasks((prev) => prev.map((x) => x.id === task.id ? {
@@ -4496,22 +5002,30 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
           const cancelled = controller.signal.aborted || err?.name === 'AbortError';
           if (epoch === draftEpochRef.current) {
             setGenerationTasks((prev) => prev.map((x) => {
-              if (!x.id.startsWith(batchId) || (x.status !== 'queued' && x.status !== 'running')) return x;
+              if (x.batchId !== batchId || (x.status !== 'queued' && x.status !== 'running')) return x;
               return { ...x, status: 'cancelled', error: '' };
             }));
             if (cancelled) setNoticeMsg(t('card.cancelled'));
             else setErrorMsg(`${String(err?.message || err)} · ${t('card.batchStopped')}`);
           }
         } finally {
-          abortRef.current = null;
-          batchRunningRef.current = false;
-          setGenerating(false);
-          void bus.refreshState(true);
+          activeBatchesRef.current.delete(batchId);
+          if (activeBatchesRef.current.size === 0) {
+            setGenerating(false);
+            void bus.refreshState(true);
+          }
         }
       };
 
-      const handleCancelGenerate = () => {
-        try { abortRef.current?.abort(); } catch {}
+      const handleCancelGenerate = (targetBatchId = '') => {
+        if (typeof targetBatchId === 'string' && targetBatchId) {
+          const controller = activeBatchesRef.current.get(targetBatchId);
+          try { controller?.abort(); } catch {}
+          return;
+        }
+        for (const controller of activeBatchesRef.current.values()) {
+          try { controller.abort(); } catch {}
+        }
       };
 
       const handlePromptKeyDown = (e) => {
@@ -4556,6 +5070,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       };
 
       const previewQueue = [...generationTasks, ...images];
+      const activeTaskCount = generationTasks.filter((x) => x.status === 'queued' || x.status === 'running').length;
       const selectedPreview = previewQueue.find((x) => x.id === selectedPreviewId) || images[0] || generationTasks[0] || null;
       const activeImage = selectedPreview?.url ? selectedPreview : null;
       const activeTask = selectedPreview && !selectedPreview.url ? selectedPreview : null;
@@ -4642,16 +5157,16 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                   activeTask.status === 'running' ? h('div', { className: 'nais-spinner' }) : h(StudioIcon, { size: 24 }),
                   h('strong', null,
                     activeTask.status === 'running'
-                      ? `${t('card.task.running')} · #${activeTask.number} · ${elapsedSec}s`
+                      ? `${t('card.task.running')} · #${activeTask.number} · ${activeTask.startedAt ? Math.max(0, Math.floor((nowTick - activeTask.startedAt) / 1000)) : 0}s`
                       : `${t(`card.task.${activeTask.status}`)} · #${activeTask.number}`
                   ),
-                  h('span', { className: 'nais-muted' }, `${activeTask.endpointName} · ${activeTask.width}×${activeTask.height}`),
+                  h('span', { className: 'nais-muted' }, [activeTask.presetName, activeTask.endpointName, `${activeTask.width}×${activeTask.height}`].filter(Boolean).join(' · ')),
                   activeTask.error ? h('span', { className: 'nais-error' }, activeTask.error) : null,
                   activeTask.status === 'running' || activeTask.status === 'queued'
                     ? h('button', {
                         type: 'button',
                         className: 'nais-btn nais-btn-danger nais-btn-sm',
-                        onClick: handleCancelGenerate,
+                        onClick: () => handleCancelGenerate(activeTask.batchId),
                       }, t('card.cancel'))
                     : h('button', {
                         type: 'button',
@@ -4716,7 +5231,9 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                   type: 'button',
                   className: entry.url ? 'nais-thumb' : `nais-thumb nais-task-thumb nais-task-${entry.status}`,
                   'data-active': selectedPreview?.id === entry.id ? 'true' : 'false',
-                  title: entry.url ? (entry.title || entry.fileName || `Image ${idx + 1}`) : `${t(`card.task.${entry.status}`)} #${entry.number}`,
+                  title: entry.url
+                    ? (entry.title || entry.fileName || `Image ${idx + 1}`)
+                    : `${t(`card.task.${entry.status}`)} #${entry.number}${entry.presetName ? ` · ${entry.presetName}` : ''}`,
                   onClick: () => { setSelectedPreviewId(entry.id); setDeletePendingId(''); },
                 }, entry.url
                     ? h('img', { src: entry.url, alt: entry.title || entry.fileName || 'Image' })
@@ -4731,7 +5248,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       };
 
       const importPng = async (file) => {
-        if (!file || importingPng || generating) return;
+        if (!file || importingPng) return;
         if (!['image/png', 'image/webp'].includes(file.type) && !/\.(png|webp)$/i.test(file.name)) { setErrorMsg(t('png.onlyPng')); return; }
         const epoch = draftEpochRef.current;
         setImportingPng(true); setErrorMsg('');
@@ -4813,19 +5330,15 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                 : null
             )
           ),
-          h('div', { className: 'nais-pills' },
-            snap.presets.map((p) => {
-              const active = presetId === p.id;
-              return h('button', {
-                key: p.id,
-                type: 'button',
-                className: 'nais-pill',
-                'data-active': active ? 'true' : 'false',
-                title: p.description || p.name,
-                onClick: () => handleSelectPreset(p),
-              }, active ? h('span', { className: 'nais-pill-dot' }) : null, p.name);
-            })
-          ),
+          h(StylePresetPicker, {
+            presets: snap.presets,
+            history: snap.history,
+            presetId,
+            applyStylePreset,
+            onSelect: handleSelectPreset,
+            onOpenLightbox: openImageLightbox,
+            t,
+          }),
           snap.showStylePrompt
             ? (currentPreset && applyStylePreset && (currentPreset.positivePrefix || currentPreset.positiveSuffix || currentPreset.negativeSuffix)
                 ? h('div', { className: 'nais-style-preview' },
@@ -4848,7 +5361,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
               ),
               h('div', { className: 'nais-row' },
                 h('span', { className: 'nais-muted', style: { fontVariantNumeric: 'tabular-nums' } }, `${prompt.length} ${t('card.charsCount')}`),
-                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: importingPng || generating, onClick: () => pngInputRef.current?.click() }, importingPng ? h('span', { className: 'nais-refresh-spin' }, h(RefreshIcon, { size: 12 })) : null, t('png.import')),
+                h('button', { type: 'button', className: 'nais-btn nais-btn-sm', disabled: importingPng, onClick: () => pngInputRef.current?.click() }, importingPng ? h('span', { className: 'nais-refresh-spin' }, h(RefreshIcon, { size: 12 })) : null, t('png.import')),
                 h('input', { type: 'file', accept: 'image/png,image/webp,.png,.webp', ref: pngInputRef, style: { display: 'none' }, onChange: (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void importPng(file); } })
               )
             ),
@@ -5200,20 +5713,20 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
             h('button', {
               type: 'button',
               className: 'nais-btn nais-btn-primary',
-              disabled: generating || saving,
+              disabled: saving,
+              title: t('card.generateQueueHint'),
               onClick: () => void handleGenerate(),
-            }, h(SparklesIcon, { size: 13 }), generating ? `${t('card.generating')} (${elapsedSec}s)…` : t('card.generate')),
+            }, h(SparklesIcon, { size: 13 }), activeTaskCount > 0 ? `${t('card.generate')} (${activeTaskCount})` : t('card.generate')),
             h('div', { className: 'nais-row', style: { gap: '4px' } },
               h('select', {
                 className: 'nais-select nais-select-inline',
                 value: batchCount,
-                disabled: generating,
                 'aria-label': t('card.batchCount'),
                 onChange: (e) => setBatchCount(Number(e.target.value)),
               }, Array.from({ length: 10 }, (_, i) => h('option', { key: i + 1, value: i + 1 }, `${i + 1} ${t('card.imageUnit')}`)))
             ),
             generating
-              ? h('button', { type: 'button', className: 'nais-btn nais-btn-danger', onClick: handleCancelGenerate }, t('card.cancel'))
+              ? h('button', { type: 'button', className: 'nais-btn nais-btn-danger', onClick: () => handleCancelGenerate() }, t('card.cancel'))
               : null,
             h('button', {
               type: 'button',
@@ -5721,22 +6234,38 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
       const [error, setError] = useState('');
       const [coverBusyId, setCoverBusyId] = useState('');
       const [showGalleryPicker, setShowGalleryPicker] = useState(false);
+      const [draggingId, setDraggingId] = useState('');
+      const [dragOverId, setDragOverId] = useState('');
+      const draggingIdRef = useRef('');
       const fileInputRef = useRef(null);
       const coverInputRef = useRef(null);
       const coverTargetIdRef = useRef('');
 
       // Map each preset id to its FIRST (earliest) generated history image as fixed cover fallback
-      const fallbackCovers = useMemo(() => {
-        const map = {};
-        const list = snap.history || [];
-        for (let i = list.length - 1; i >= 0; i -= 1) {
-          const item = list[i];
-          if (item?.presetId && item.presetId !== 'none' && !map[item.presetId]) {
-            map[item.presetId] = item;
+      const fallbackCovers = useMemo(() => buildPresetFallbackCovers(snap.history), [snap.history]);
+
+      const handleReorderDrop = async (fromId, targetId) => {
+        setDraggingId('');
+        setDragOverId('');
+        draggingIdRef.current = '';
+        if (!fromId || !targetId || fromId === targetId) return;
+        const prevPresets = snap.presets;
+        const nextPresets = reorderPresetList(prevPresets, fromId, targetId);
+        if (nextPresets === prevPresets) return;
+        setError('');
+        setStatus('');
+        bus.update({ presets: nextPresets });
+        try {
+          const res = await apiPost('/presets/reorder', { ids: nextPresets.map((p) => p.id) });
+          if (Array.isArray(res?.presets)) {
+            bus.update({ presets: res.presets });
           }
+          setStatus(t('presets.reordered'));
+        } catch (err) {
+          bus.update({ presets: prevPresets });
+          setError(err instanceof Error ? err.message : String(err));
         }
-        return map;
-      }, [snap.history]);
+      };
 
       const startNew = () => {
         setError('');
@@ -5806,17 +6335,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
 
       const openCoverLightbox = (presetId) => {
         if (!onOpenLightbox) return;
-        const coverList = snap.presets
-          .filter((preset) => preset.id !== 'none')
-          .map((preset) => {
-            const fallback = preset.coverCleared ? null : fallbackCovers[preset.id];
-            if (preset.coverUrl) return { _presetId: preset.id, url: preset.coverUrl, title: preset.name, fileName: `${preset.name}.png`, isCover: true };
-            if (fallback?.url) return { ...fallback, _presetId: preset.id, title: preset.name, isCover: true };
-            return null;
-          })
-          .filter(Boolean);
-        const index = coverList.findIndex((cover) => cover._presetId === presetId);
-        onOpenLightbox({ items: coverList, index: index >= 0 ? index : 0 });
+        onOpenLightbox(buildPresetCoverLightbox(snap.presets, fallbackCovers, presetId));
       };
 
       const triggerCoverUpload = (presetId) => {
@@ -6162,7 +6681,52 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
             const posText = [preset.positivePrefix, preset.positiveSuffix].map((s) => (s || '').trim()).filter(Boolean).join(', ');
             const negText = (preset.negativeSuffix || '').trim();
 
-            const cardEl = h('div', { key: preset.id, className: 'nais-preset-v2-card', 'data-active': isDef ? 'true' : 'false' },
+            const canDrag = !editing;
+            const isDragging = draggingId === preset.id;
+            const isDragOver = dragOverId === preset.id && draggingId && draggingId !== preset.id;
+
+            const cardEl = h('div', {
+              key: preset.id,
+              className: 'nais-preset-v2-card',
+              'data-active': isDef ? 'true' : 'false',
+              'data-dragging': isDragging ? 'true' : 'false',
+              'data-drag-over': isDragOver ? 'true' : 'false',
+              draggable: canDrag,
+              onDragStart: canDrag ? (e) => {
+                draggingIdRef.current = preset.id;
+                setDraggingId(preset.id);
+                setDragOverId('');
+                try {
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', preset.id);
+                } catch {}
+              } : undefined,
+              onDragOver: canDrag ? (e) => {
+                const activeDragId = draggingIdRef.current || draggingId;
+                if (!activeDragId || activeDragId === preset.id) return;
+                e.preventDefault();
+                try { e.dataTransfer.dropEffect = 'move'; } catch {}
+                if (dragOverId !== preset.id) setDragOverId(preset.id);
+              } : undefined,
+              onDragLeave: canDrag ? (e) => {
+                if (dragOverId === preset.id && !e.currentTarget.contains(e.relatedTarget)) {
+                  setDragOverId('');
+                }
+              } : undefined,
+              onDrop: canDrag ? (e) => {
+                e.preventDefault();
+                let fromId = draggingIdRef.current || draggingId;
+                if (!fromId) {
+                  try { fromId = e.dataTransfer.getData('text/plain'); } catch {}
+                }
+                void handleReorderDrop(fromId, preset.id);
+              } : undefined,
+              onDragEnd: canDrag ? () => {
+                draggingIdRef.current = '';
+                setDraggingId('');
+                setDragOverId('');
+              } : undefined,
+            },
               h('div', { className: 'nais-preset-hero' },
                 isDef
                   ? h('span', { className: 'nais-badge nais-badge-accent nais-preset-hero-badge' },
@@ -6179,7 +6743,7 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
                             title: t('card.zoomImage'),
                             'aria-label': `${preset.name} - ${t('card.zoomImage')}`,
                             onClick: () => openCoverLightbox(preset.id),
-                          }, h('img', { src: coverUrl, alt: preset.name, loading: 'lazy' })),
+                          }, h('img', { src: coverUrl, alt: preset.name, loading: 'lazy', draggable: false })),
                           h('button', {
                             type: 'button',
                             className: 'nais-btn nais-btn-sm nais-preset-hero-change',
@@ -6201,6 +6765,9 @@ html[data-nais-privacy="true"] .nais-ref-picker img,
               h('div', { className: 'nais-preset-body' },
                 h('div', { className: 'nais-preset-info' },
                   h('div', { className: 'nais-preset-title-row' },
+                    canDrag
+                      ? h('span', { className: 'nais-preset-drag-grip', title: t('presets.dragHint'), 'aria-hidden': true }, '⋮⋮')
+                      : null,
                     h('strong', { title: preset.name }, preset.name),
                     h('button', { type: 'button', className: 'nais-btn nais-btn-primary nais-btn-sm', onClick: () => onApplyPreset(preset) }, t('presets.useNow'))
                   ),
